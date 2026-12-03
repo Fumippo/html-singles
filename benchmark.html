@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeviceLab Browser Benchmark 2.0</title>
+<style>
+:root { color-scheme:dark; font:16px/1.55 system-ui,sans-serif; --bg:#09121b; --panel:#101e2b; --border:#2a4156; --text:#ecf4ff; --muted:#a9bdd1; --blue:#8cc8ff; --green:#83e1ba; --amber:#ffcf79 }
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text) }
+main { width:min(1120px,100% - 32px); margin:28px auto 48px; display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+header,.wide { grid-column:1/-1 }
+h1,h2,p { margin:0 0 10px }
+h1 { font-size:clamp(24px,4vw,38px); line-height:1.2 }
+h2 { font-size:18px }
+.version { color:var(--blue); font-size:.55em; white-space:nowrap }
+section,details { padding:16px; background:var(--panel); border:1px solid var(--border); border-radius:12px; min-width:0 }
+fieldset { padding:0; border:0; margin:0; min-width:0 }
+.fields,.scores { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)) }
+label,.muted,small { color:var(--muted) }
+label { display:block; font-size:14px }
+label input:not([type=checkbox]),select { display:block; width:100%; margin-top:4px }
+input,select,button { font:inherit; color:inherit; background:#0a1520; border:1px solid #486680; border-radius:7px; padding:7px 10px }
+button { background:#1a3650; cursor:pointer }
+button.primary { background:#a6d6ff; color:#0a2133; border-color:#a6d6ff; font-weight:700 }
+button:disabled { opacity:.55; cursor:default }
+:focus-visible { outline:2px solid var(--blue); outline-offset:2px }
+.actions,.progress { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px }
+progress { flex:1; min-width:90px; accent-color:var(--green) }
+.score { padding:10px; background:#0b1824; border:1px solid var(--border); border-radius:8px }
+.score small,.score strong { display:block }
+.score strong { font-size:23px }
+.notice { color:var(--amber) }
+.scroll { overflow:auto }
+table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:14px }
+th,td { padding:7px; text-align:left; border-bottom:1px solid var(--border); vertical-align:top }
+th { color:var(--muted) }
+canvas { display:block; width:100%; height:260px; background:#0b1620; border-radius:7px }
+output { color:var(--blue) }
+summary { cursor:pointer }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow:auto; color:var(--muted); margin-bottom:0 }
+[hidden] { display:none!important }
+@media (max-width:720px) { main { grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>DeviceLab Browser Benchmark <span class="version">2.0</span></h1>
+<p class="muted">CPU・Worker・メモリ・盤面評価・ブラウザ・IndexedDB・WebGL2の測定</p>
+</header>
+<section class="wide" aria-labelledby="setupTitle">
+<h2 id="setupTitle">機器情報と測定設定</h2>
+<fieldset id="settings">
+<div class="fields">
+<label>端末名<input id="device" placeholder="例 自宅PC"></label>
+<label>CPU / SoC<input id="cpu"></label>
+<label>GPU<input id="gpu"></label>
+<label>RAM（GB）<input id="ram" type="number" min="1" step="any"></label>
+<label>ブラウザ保存先<select id="storage"><option value="">不明</option><option>NVMe SSD</option><option>SATA SSD</option><option>HDD</option><option>Mobile flash</option></select></label>
+<label>その他ストレージ<input id="secondaryStorage"></label>
+<label>モード<select id="mode"><option value="quick">Quick（2回）</option><option value="standard" selected>Standard（3回＋30秒負荷）</option><option value="deep">Deep（5回＋180秒負荷）</option></select></label>
+<label>最大Worker（0で自動）<input id="maxWorkers" type="number" min="0" max="32" step="1" value="0"></label>
+<label>備考<input id="notes" placeholder="電源、ブラウザ設定など"></label>
+</div>
+</fieldset>
+<p class="muted" id="environment"></p>
+<div class="actions">
+<button type="button" class="primary" id="start">ベンチマーク開始</button>
+<button type="button" id="stop" disabled>停止</button>
+<button type="button" id="save" disabled>結果JSONを保存</button>
+<button type="button" id="importBtn">比較用JSONを読み込む</button>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+</div>
+<div class="progress"><progress id="progress" max="100" value="0" aria-label="測定の進捗"></progress><output id="status" aria-live="polite">測定待ち</output></div>
+</section>
+<section class="wide" id="scorePanel" hidden>
+<h2>測定結果</h2>
+<p id="referenceInfo" class="muted"></p>
+<div class="scores" id="scores"></div>
+<p id="diagnosis" class="muted"></p>
+</section>
+<section id="workerPanel" hidden>
+<h2>Workerスケーリング</h2>
+<canvas id="workerChart" role="img" aria-label="Worker数ごとの1 Worker比。数値は下の表にも表示されます。"></canvas>
+<p id="recommendation"></p>
+<div class="scroll"><table><thead><tr><th>Worker</th><th>起動（ms）</th><th>整数（M回/s）・倍率</th><th>盤面（k件/s）・倍率</th></tr></thead><tbody id="workerRows"></tbody></table></div>
+</section>
+<section id="sustainPanel" hidden>
+<h2>持続負荷</h2>
+<canvas id="sustainChart" role="img" aria-label="実経過時間ごとのCPU処理速度"></canvas>
+<p id="sustainNote"></p>
+</section>
+<section class="wide" id="metricPanel" hidden>
+<h2>実測値</h2>
+<div class="scroll"><table><thead><tr><th>測定項目</th><th>代表値</th><th>反復</th><th>CV</th><th>Index</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<p class="muted" id="availability"></p>
+</section>
+<section class="wide">
+<h2>機器間比較</h2>
+<p id="importMessage" aria-live="polite">比較用JSONを読み込んでください。</p>
+<label id="calibrationLabel" hidden><input type="checkbox" id="useReference"> 読み込んだ実測値を現在のIndexの1000点基準にする</label>
+<div id="comparison"></div>
+</section>
+<details class="wide">
+<summary>測定方法と制約</summary>
+<ul>
+<li>全モードで入力サイズ、反復1回の測定条件、採点基準を固定します。通常項目は独立した計測区間の中央値と変動係数（CV）を表示します。持続負荷は実経過時間つきの時系列で、比較には同じ設定時間が必要です。</li>
+<li>Workerは起動・準備・ウォームアップ後に測定します。1 Workerの予備計測で総作業量を決め、その測定内では全Worker数に同じ総作業量を分配します。測定区間には計測要求と結果受信が含まれます。起動時間は別に表示します。自動設定はブラウザが報告する論理CPU数以下で、上限は32です。</li>
+<li>メモリは32 MiBのTypedArrayを2本使用し、連続アクセス、配列コピー、疑似ランダムアクセスを測ります。表示速度にはJavaScriptやキャッシュの影響が含まれます。</li>
+<li>IndexedDBは反復ごとに16 MiBの疑似ランダムデータを書き込みます。連続再読込はキャッシュを含む参考値です。ランダム読込は要求を一件ずつ発行し、ブラウザ内のイベント処理も含みます。WebGL2は特定シェーダーの描画と完了待ちを測ります。完了確認にはブラウザのイベント処理も含まれ、ソフトウェア描画の場合もあります。</li>
+<li>盤面評価は固定の合成テトリス盤面から44特徴量を作り、固定重みの小型ニューラルネットワークで順伝播します。AutoTrainerの探索や学習の性能を調べるには、その実装を使った測定が必要です。</li>
+<li>基準値と集計の重みは比較のための設計値です。入力の有無でIndexの構成が変わるため、機器間比較では双方に共通するカテゴリおよびWorker数から再計算します。</li>
+<li>条件を揃えるには同じブラウザ、電源設定、実行状態で測定してください。タブが非表示になると測定を中断します。CPU温度は取得しません。</li>
+</ul>
+</details>
+<details class="wide" id="logPanel" hidden><summary>測定ログ</summary><pre id="log"></pre></details>
+</main>
+<script>
+'use strict';
+const APP = 'DeviceLab Browser Benchmark';
+const VERSION = '2.0';
+const PROTOCOL = 'devicelab-fixed-workloads-2.0-1';
+const MODE = {
+  quick: { reps:2, sustainSec:0 },
+  standard: { reps:3, sustainSec:30 },
+  deep: { reps:5, sustainSec:180 }
+};
+const MiB = 2 ** 20;
+const CONFIG = Object.freeze({
+  memoryMiB:32, domNodes:4000, jsonItems:4000, storageMiB:16,
+  storageChunkKiB:512, storageProbes:32, gpuSide:512, gpuBatchFrames:8, activeMs:220,
+  workerTargetMs:850, workerTimeoutMs:60_000
+});
+// 仮の尺度。v1.1の値を出発点にし、単位が変わったJSONは4000要素/回で換算。
+// 新しい処理（連続読込・単発IDB要求・盤面特徴量など）の値は実機校正前の目安。
+const METRIC = {
+  integer:['CPU 整数・ビット演算','M回/s',220],
+  float:['CPU 浮動小数点','M回/s',70],
+  array:['CPU 配列・分岐','M回/s',120],
+  integerWorkers:['CPU Worker 最大中央値','M回/s',650],
+  memoryWrite:['TypedArray 連続書込','GiB/s',4],
+  memoryRead:['TypedArray 連続読込','GiB/s',5],
+  memoryCopy:['TypedArray コピー','GiB/s',6],
+  memoryRandom:['TypedArray 疑似ランダム読込','M件/s',70],
+  board:['合成盤面の特徴抽出と順伝播','k件/s',90],
+  nn:['小型NN単独の順伝播','M件/s',2.2],
+  boardWorkers:['合成盤面 Worker 最大中央値','k件/s',260],
+  dom:['DOM生成とレイアウト','k要素/s',200],
+  json:['JSONの生成・解析（4000要素/回）','M要素/s',2],
+  canvas:['Canvas 2D 矩形コマンド','k件/s',2500],
+  storageWrite:['IndexedDB 書込・コミット','MiB/s',180],
+  storageRead:['IndexedDB 連続再読込（参考値）','MiB/s',null],
+  storageRandom:['IndexedDB 逐次ランダム読込','件/s',900],
+  gpu:['WebGL2 固定シェーダー','MPix/s',850],
+  retention:['持続負荷の終盤 / 初期','%',100]
+};
+const CATEGORY = {
+  single:['CPU Single', { integer:1, float:1, array:1 }],
+  multi:['CPU Multi', { integerWorkers:1 }],
+  memory:['Memory', { memoryWrite:.25, memoryRead:.15, memoryCopy:.40, memoryRandom:.20 }],
+  board:['合成盤面評価', { board:1, nn:1 }],
+  boardMulti:['合成盤面 Worker', { boardWorkers:1 }],
+  browser:['Browser', { dom:1, json:1, canvas:1 }],
+  storage:['IndexedDB', { storageWrite:.65, storageRandom:.35 }],
+  gpu:['WebGL2', { gpu:1 }],
+  sustain:['持続性能', { retention:1 }]
+};
+// GeneralではCPUに45%、ブラウザ経由のGPUに20%。盤面系では盤面評価に計50%。
+// 用途を明示するための重みであり、実アプリの処理時間から推定した値ではない。
+const COMPOSITE = {
+  general:['General Index', { single:.25, multi:.20, memory:.15, gpu:.20, storage:.10, browser:.10 }],
+  boardCompute:['盤面・計算 Index', { single:.20, multi:.15, memory:.10, board:.20, boardMulti:.30, sustain:.05 }]
+};
+const DEFAULT_REF = Object.fromEntries(Object.entries(METRIC).map(([key, [, , ref]]) => [key, ref]));
+const $ = id => document.getElementById(id);
+const now = () => performance.now();
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const state = { run:null, imported:null, controller:null };
+let sink = 0;
+const fmt = (value, digits = 1) => Number.isFinite(value)
+  ? new Intl.NumberFormat('ja-JP', { maximumFractionDigits:digits }).format(value)
+  : '—';
+const positive = value => Number.isFinite(value) && value > 0;
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a,b) => a-b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle-1] + sorted[middle]) / 2;
+}
+function variability(values) {
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  if (!positive(mean) || values.length < 2) return null;
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length) / mean;
+}
+function metricRecord(samples) {
+  if (!samples.length || samples.some(value => !positive(value))) throw new Error('有効な正の測定値を取得できませんでした。');
+  return { value:median(samples), samples:[...samples], cv:variability(samples) };
+}
+function stage(label, progress) {
+  $('status').textContent = label;
+  $('progress').value = progress;
+}
+function log(message) {
+  $('logPanel').hidden = false;
+  $('log').textContent += `[${new Date().toLocaleTimeString('ja-JP')}] ${message}\n`;
+}
+function check(signal) {
+  if (signal.aborted) throw signal.reason;
+}
+async function yieldToPage(signal, ms = 0) {
+  check(signal);
+  await sleep(ms);
+  check(signal);
+}
+function skip(message) {
+  const error = new Error(message);
+  error.name = 'Unavailable';
+  throw error;
+}
+
+function hash32(value) {
+  let x = Math.imul(value ^ (value >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+function integerKernel(count, seed) {
+  let x = seed | 0, sum = 0;
+  for (let i=0; i<count; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    x = Math.imul(x, 0x45d9f3b);
+    sum = (sum + x) | 0;
+  }
+  return sum;
+}
+function floatKernel(count) {
+  let x = .61803398875, sum = .1;
+  for (let i=0; i<count; i++) {
+    x = Math.sqrt(x*x + 1.000001);
+    x = (x*1.000000119 + .000001) % 7;
+    sum += x*.0000001;
+  }
+  return sum;
+}
+function arrayKernel(count, data) {
+  let sum = 0, x = 17;
+  for (let i=0; i<count; i++) {
+    x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+    const j = x & 4095;
+    const v = data[j];
+    sum = (sum + ((v >>> 3) ^ (v << 2))) | 0;
+    if ((v & 15) === 3) data[j] ^= sum;
+  }
+  return sum;
+}
+
+// 小さなバッチを合算してタイマー分解能の影響を抑える。イベント処理の待機は除外する。
+async function activeRate(batch, signal, unit = 1, targetMs = CONFIG.activeMs) {
+  let units = 0, elapsed = 0;
+  const deadline = now() + 30_000;
+  while (elapsed < targetMs) {
+    await yieldToPage(signal);
+    if (now() > deadline) throw new Error('計測時間を確保できませんでした。');
+    const start = now();
+    do {
+      units += batch();
+    } while (now() - start < 12);
+    elapsed += now() - start;
+  }
+  return units * 1000 / (elapsed * unit);
+}
+async function repeat(reps, signal, attempt) {
+  const samples = [];
+  for (let i=0; i<reps; i++) {
+    await yieldToPage(signal);
+    samples.push(await attempt(i));
+  }
+  return metricRecord(samples);
+}
+async function preflight(run, signal) {
+  const samples = [];
+  for (let i=0; i<8; i++) {
+    samples.push(await activeRate(() => {
+      sink = integerKernel(262144, 0x12345678);
+      return 262144;
+    }, signal, 1e6, 30));
+  }
+  run.preflight = metricRecord(samples);
+}
+async function benchSingle(run, signal) {
+  const output = {};
+  for (const [name, count, makeBatch] of [
+    ['integer', 262144, () => () => integerKernel(262144, 0x12345678)],
+    ['float', 32768, () => () => floatKernel(32768)],
+    ['array', 65536, () => {
+      const data = Int32Array.from({ length:4096 }, (_, i) => hash32(i));
+      return () => arrayKernel(65536, data);
+    }]
+  ]) {
+    output[name] = await repeat(run.reps, signal, async () => {
+      const kernel = makeBatch();
+      for (let i=0; i<4; i++) sink = kernel();
+      return activeRate(() => { sink = kernel(); return count; }, signal, 1e6);
+    });
+  }
+  return output;
+}
+
+async function benchMemory(run, signal) {
+  const n = CONFIG.memoryMiB * MiB / 8, block = 131072;
+  let a, b;
+  try { a = new Float64Array(n); b = new Float64Array(n); }
+  catch (error) { skip(`配列を確保できませんでした。${error.message}`); }
+  for (let begin=0; begin<n; begin+=block) {
+    for (let i=begin; i<begin+block; i++) a[i] = (i & 1023) * .001;
+    b.set(a.subarray(begin, begin+block), begin);
+    await yieldToPage(signal);
+  }
+  const batches = {
+    memoryWrite: offset => { for (let i=offset; i<offset+block; i++) a[i] = (i & 1023) * .002; },
+    memoryRead: offset => {
+      let sum = 0;
+      for (let i=offset; i<offset+block; i++) sum += a[i];
+      sink = sum;
+    },
+    memoryCopy: offset => {
+      b.set(a.subarray(offset, offset+block), offset);
+      sink = b[offset];
+    }
+  };
+  const out = {};
+  for (const [key, process] of Object.entries(batches)) {
+    out[key] = await repeat(run.reps, signal, () => {
+      let offset = 0;
+      return activeRate(() => {
+        process(offset);
+        offset = (offset + block) % n;
+        return block * 8;
+      }, signal, 2 ** 30);
+    });
+  }
+  out.memoryRandom = await repeat(run.reps, signal, () => {
+    let seed = 0x12345678;
+    return activeRate(() => {
+      let sum = 0;
+      for (let i=0; i<32768; i++) {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        sum += a[(seed >>> 0) % n];
+      }
+      sink = sum;
+      return 32768;
+    }, signal, 1e6);
+  });
+  return out;
+}
+
+function makeBoard(seed) {
+  const rows = new Uint16Array(20);
+  for (let col=0; col<10; col++) {
+    seed = hash32(seed + col * 997);
+    const height = 2 + seed % 16;
+    for (let row=20-height; row<20; row++) {
+      seed = hash32(seed + row * 31 + col);
+      if ((seed & 255) > 22) rows[row] |= 1 << col;
+    }
+  }
+  return rows;
+}
+function boardFeatures(rows) {
+  const features = new Float64Array(44);
+  let totalHeight = 0, maxHeight = 0, totalHoles = 0, depth = 0;
+  let bump = 0, totalWells = 0, rowTransitions = 0, colTransitions = 0;
+  for (let col=0; col<10; col++) {
+    let height = 0, holes = 0, previous = 1;
+    for (let row=0; row<20; row++) {
+      const filled = (rows[row] >>> col) & 1;
+      if (filled && !height) height = 20 - row;
+      if (!filled && height) { holes++; depth += height - (20-row); }
+      if (filled !== previous) colTransitions++;
+      previous = filled;
+    }
+    colTransitions += 1 - previous;
+    totalHeight += height;
+    maxHeight = Math.max(height, maxHeight);
+    totalHoles += holes;
+    features[9+col] = height / 20;
+    features[19+col] = holes / 20;
+  }
+  for (let col=0; col<10; col++) {
+    const height = features[9+col];
+    const left = col === 0 ? 1 : features[8+col];
+    const right = col === 9 ? 1 : features[10+col];
+    if (col < 9) bump += Math.abs(height-right);
+    const well = Math.max(0, Math.min(left,right) - height);
+    features[29+col] = well;
+    totalWells += well;
+  }
+  for (let row=0; row<20; row++) {
+    let previous = 1;
+    for (let col=0; col<10; col++) {
+      const filled = (rows[row] >>> col) & 1;
+      if (filled !== previous) rowTransitions++;
+      features[39 + (row >>> 2)] += filled / 40;
+      previous = filled;
+    }
+    rowTransitions += 1 - previous;
+  }
+  // 1定数、8全体統計、列別の高さ・穴・井戸を各10、4行帯の占有率を5。
+  features[0] = 1;
+  features[1] = maxHeight / 20;
+  features[2] = totalHeight / 200;
+  features[3] = totalHoles / 200;
+  features[4] = depth / 2000;
+  features[5] = bump / 9;
+  features[6] = totalWells / 10;
+  features[7] = rowTransitions / 220;
+  features[8] = colTransitions / 220;
+  return features;
+}
+function makeWeights(count, seed, scale) {
+  return Float64Array.from({ length:count }, (_, i) => ((hash32(i+seed) & 65535)/65535 - .5) * scale);
+}
+function nnForward(features, first, second) {
+  let output = 0;
+  for (let j=0; j<64; j++) {
+    let sum = 0;
+    for (let i=0; i<44; i++) sum += first[j*44+i] * features[i];
+    output += Math.tanh(sum) * second[j];
+  }
+  return Math.tanh(output);
+}
+function boardWorkload() {
+  const boards = Array.from({ length:512 }, (_, i) => makeBoard(0xabc000+i));
+  const first = makeWeights(44*64, 7, .12), second = makeWeights(64, 999, .2);
+  const prepared = boards.map(boardFeatures);
+  return {
+    evaluate(offset, count, nnOnly = false) {
+      let result = 0;
+      for (let i=0; i<count; i++) {
+        const index = (offset+i) & 511;
+        result += nnForward(nnOnly ? prepared[index] : boardFeatures(boards[index]), first, second);
+      }
+      return result;
+    }
+  };
+}
+async function benchBoard(run, signal) {
+  const model = boardWorkload();
+  const output = {};
+  for (const [key, nnOnly, unit] of [['board',false,1e3],['nn',true,1e6]]) {
+    output[key] = await repeat(run.reps, signal, () => {
+      let offset = 0;
+      sink = model.evaluate(0, 512, nnOnly);
+      return activeRate(() => {
+        sink = model.evaluate(offset, 128, nnOnly);
+        offset += 128;
+        return 128;
+      }, signal, unit);
+    });
+  }
+  return output;
+}
+
+function workerProgram() {
+  const functions = [hash32, integerKernel, makeBoard, boardFeatures, makeWeights, nnForward, boardWorkload];
+  return functions.map(fn => fn.toString()).join('\n') + `
+const model = boardWorkload();
+self.onmessage = ({ data }) => {
+  const { id, kind, offset, count } = data;
+  const value = kind === 'integer'
+    ? integerKernel(count, 0x12345678 + offset)
+    : model.evaluate(offset, count);
+  self.postMessage({ id, value });
+};
+self.postMessage({ id:0 });
+`;
+}
+function workerCandidates(max) {
+  return [...new Set([1,2,3,4,5,6,7,8,10,12,16,20,24,28,32,max])]
+    .filter(count => count <= max).sort((a,b) => a-b);
+}
+async function withPool(count, url, signal, operation) {
+  const workers = [];
+  let active = null, requestId = 0, failure = null;
+  function fail(error) {
+    failure ??= error;
+    active?.reject(failure);
+  }
+  const abort = () => fail(signal.reason);
+  signal.addEventListener('abort', abort, { once:true });
+  function round(id, start) {
+    check(signal);
+    if (failure) return Promise.reject(failure);
+    return new Promise((resolve,reject) => {
+      const startAt = now();
+      let remaining = count;
+      const timeout = setTimeout(() => fail(new Error('Workerの応答がタイムアウトしました。')), CONFIG.workerTimeoutMs);
+      const finish = (error, elapsed) => {
+        clearTimeout(timeout);
+        active = null;
+        if (error) reject(error);
+        else resolve(elapsed);
+      };
+      active = {
+        id,
+        reply() { if (--remaining === 0) finish(null, now()-startAt); },
+        reject(error) { finish(error); }
+      };
+      try { start(); } catch (error) { fail(error); }
+    });
+  }
+  try {
+    const startupMs = await round(0, () => {
+      for (let i=0; i<count; i++) {
+        const worker = new Worker(url);
+        workers.push(worker);
+        worker.onmessage = ({ data }) => {
+          if (active?.id === data.id) { sink = data.value ?? 0; active.reply(); }
+        };
+        worker.onerror = event => {
+          event.preventDefault();
+          fail(new Error(event.message || 'Workerを実行できませんでした。'));
+        };
+        worker.onmessageerror = () => fail(new Error('Workerの応答を読み取れませんでした。'));
+      }
+    });
+    const dispatch = (kind, total) => round(++requestId, () => {
+      const base = Math.floor(total / count), extra = total % count;
+      for (let index=0; index<count; index++) {
+        workers[index].postMessage({
+          id:requestId, kind,
+          offset:index*base + Math.min(index,extra),
+          count:base + (index < extra ? 1 : 0)
+        });
+      }
+    });
+    return await operation({ startupMs, dispatch });
+  } finally {
+    signal.removeEventListener('abort', abort);
+    for (const worker of workers) worker.terminate();
+  }
+}
+function summarizeScaling(rows, key) {
+  const results = rows.filter(row => positive(row[key]?.value));
+  if (!results.length) return null;
+  const one = results.find(row => row.workers === 1);
+  const peak = results.reduce((best,row) => row[key].value > best[key].value ? row : best);
+  const chosen = results.find(row => row[key].value >= peak[key].value * .95);
+  return { peak, chosen, speedup:one ? peak[key].value / one[key].value : null };
+}
+async function benchWorkers(run, signal) {
+  if (typeof Worker !== 'function') skip('このブラウザではWorkerを利用できません。');
+  const counts = workerCandidates(run.settings.effectiveMaxWorkers);
+  const url = URL.createObjectURL(new Blob([workerProgram()], { type:'text/javascript' }));
+  const totals = run.workerTotals;
+  const rows = run.workers;
+  const types = [
+    { key:'integer', warm:1_048_576, calibration:8_388_608, min:1_048_576, max:1_500_000_000, scale:1e6 },
+    { key:'board', warm:2048, calibration:8192, min:8192, max:4_000_000, scale:1e3 }
+  ];
+  try {
+    for (const count of counts) {
+      await yieldToPage(signal);
+      await withPool(count, url, signal, async ({ startupMs, dispatch }) => {
+        for (const type of types) {
+          await dispatch(type.key, type.warm * count);
+          if (count === 1) {
+            const measured = await dispatch(type.key, type.calibration);
+            const estimate = type.calibration * CONFIG.workerTargetMs / Math.max(1, measured);
+            totals[type.key] = Math.round(Math.max(type.min, Math.min(type.max, estimate)));
+          }
+        }
+        const samples = { integer:[], board:[] };
+        for (let rep=0; rep<run.reps; rep++) {
+          const order = rep % 2 ? [...types].reverse() : types;
+          for (const type of order) {
+            await yieldToPage(signal);
+            const elapsed = await dispatch(type.key, totals[type.key]);
+            samples[type.key].push(totals[type.key] * 1000 / (elapsed * type.scale));
+          }
+        }
+        rows.push({ workers:count, startupMs, integer:metricRecord(samples.integer), board:metricRecord(samples.board) });
+        log(`${count} Workerの測定完了（${run.reps}回）`);
+      });
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const integer = summarizeScaling(rows,'integer');
+  const board = summarizeScaling(rows,'board');
+  run.recommendations = { integer:integer.chosen.workers, board:board.chosen.workers };
+  return { integerWorkers:integer.peak.integer, boardWorkers:board.peak.board };
+}
+
+async function benchBrowser(run, signal) {
+  const payload = Array.from({length:CONFIG.jsonItems}, (_,i) => ({
+    i, x:i*.1, s:'bench'+(i&31), a:[i,i+1,i+2]
+  }));
+  const dom = await repeat(run.reps, signal, async () => {
+    const host = document.createElement('div');
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px';
+    document.body.append(host);
+    try {
+      let nodeIndex = 0;
+      return await activeRate(() => {
+        host.replaceChildren();
+        for (let i=0; i<CONFIG.domNodes; i++) {
+          const node = document.createElement('span');
+          node.textContent = 'x' + i;
+          host.append(node);
+        }
+        sink = host.offsetHeight + nodeIndex++;
+        return CONFIG.domNodes;
+      }, signal, 1e3);
+    } finally { host.remove(); }
+  });
+  const json = await repeat(run.reps, signal, () => activeRate(() => {
+    sink = JSON.parse(JSON.stringify(payload)).length;
+    return payload.length;
+  }, signal, 1e6));
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 450;
+  const context = canvas.getContext('2d');
+  if (!context) skip('Canvas 2Dを利用できません。');
+  const canvasRate = await repeat(run.reps, signal, () => activeRate(() => {
+    context.clearRect(0,0,800,450);
+    for (let i=0; i<300; i++) context.fillRect(i*17%800,i*29%450,3+i%11,3+i%7);
+    return 300;
+  }, signal, 1e3));
+  return { dom, json, canvas:canvasRate };
+}
+
+function openBenchDB(name, signal) {
+  check(signal);
+  return new Promise((resolve,reject) => {
+    const request = indexedDB.open(name, 1);
+    const timer = setTimeout(() => finish(new Error('IndexedDBを開く操作がタイムアウトしました。')), 12000);
+    let settled = false;
+    const cancel = () => finish(signal.reason);
+    function finish(error, db) {
+      if (settled) { db?.close(); return; }
+      settled = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      if (error) reject(error);
+      else resolve(db);
+    }
+    signal.addEventListener('abort', cancel, { once:true });
+    request.onupgradeneeded = () => {
+      if (settled) request.transaction.abort();
+      else request.result.createObjectStore('entries');
+    };
+    request.onsuccess = () => finish(null, request.result);
+    request.onerror = () => finish(request.error);
+    request.onblocked = () => finish(new Error('IndexedDBが他の接続でブロックされています。'));
+  });
+}
+function idbTransaction(db, mode, signal, queue) {
+  check(signal);
+  return new Promise((resolve,reject) => {
+    const transaction = db.transaction('entries', mode);
+    let failure;
+    function abort(error) {
+      failure = error;
+      try { transaction.abort(); } catch {}
+    }
+    const cancel = () => abort(signal.reason);
+    const timer = setTimeout(() => abort(new Error('IndexedDBの処理がタイムアウトしました。')), 30000);
+    function finish(error) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      if (error) reject(error);
+      else resolve();
+    }
+    transaction.oncomplete = () => finish(failure);
+    transaction.onabort = () => finish(failure || transaction.error || new Error('IndexedDBトランザクションが中断されました。'));
+    signal.addEventListener('abort', cancel, { once:true });
+    try { queue(transaction.objectStore('entries'), abort); }
+    catch (error) { abort(error); }
+  });
+}
+function deleteBenchDB(name) {
+  return new Promise(resolve => {
+    const request = indexedDB.deleteDatabase(name);
+    const timer = setTimeout(() => resolve(false), 2500);
+    function finish(success) { clearTimeout(timer); resolve(success); }
+    request.onsuccess = () => finish(true);
+    request.onerror = () => finish(false);
+  });
+}
+async function benchStorage(run, signal) {
+  if (!window.indexedDB) skip('IndexedDBを利用できません。');
+  const chunkBytes = CONFIG.storageChunkKiB * 1024;
+  const count = CONFIG.storageMiB * MiB / chunkBytes;
+  const payload = [];
+  let seed = 0x6c8e9cf5;
+  for (let index=0; index<count; index++) {
+    const words = new Uint32Array(chunkBytes/4);
+    for (let i=0; i<words.length; i++) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      words[i] = seed;
+    }
+    payload.push(words);
+    await yieldToPage(signal);
+  }
+  const order = Array.from({ length:count }, (_,i) => i);
+  for (let i=count-1; i>0; i--) {
+    const j = hash32(i+0x12345) % (i+1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  order.length = CONFIG.storageProbes;
+  const name = `DeviceLab-v2-${run.id}`;
+  const sets = { storageWrite:[], storageRead:[], storageRandom:[] };
+  let db;
+  try {
+    db = await openBenchDB(name, signal);
+    for (let rep=0; rep<run.reps; rep++) {
+      await yieldToPage(signal);
+      let start = now();
+      await idbTransaction(db,'readwrite',signal, store => {
+        for (let key=0; key<count; key++) store.put(payload[key],key);
+      });
+      sets.storageWrite.push(CONFIG.storageMiB*1000/(now()-start));
+      await yieldToPage(signal);
+      start = now();
+      await idbTransaction(db,'readonly',signal, (store,abort) => {
+        for (let key=0; key<count; key++) {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            if (request.result?.length !== payload[key].length) abort(new Error('書き込んだデータを確認できませんでした。'));
+            else sink = request.result[0];
+          };
+        }
+      });
+      sets.storageRead.push(CONFIG.storageMiB*1000/(now()-start));
+      await yieldToPage(signal);
+      start = now();
+      await idbTransaction(db,'readonly',signal, (store,abort) => {
+        let index = 0;
+        function next() {
+          const key = order[index++];
+          const request = store.get(key);
+          request.onsuccess = () => {
+            if (request.result?.length !== payload[key].length) {
+              abort(new Error('ランダム読込先のデータがありません。'));
+              return;
+            }
+            sink = request.result[0];
+            if (index < order.length) next();
+          };
+        }
+        next();
+      });
+      sets.storageRandom.push(order.length*1000/(now()-start));
+      await idbTransaction(db,'readwrite',signal, store => store.clear());
+    }
+  } finally {
+    db?.close();
+    if (!await deleteBenchDB(name)) log('一時IndexedDBの削除を確認できませんでした。');
+  }
+  return Object.fromEntries(Object.entries(sets).map(([key,samples]) => [key,metricRecord(samples)]));
+}
+
+async function benchGPU(run, signal) {
+  const canvas = document.createElement('canvas');
+  const side = CONFIG.gpuSide;
+  canvas.width = canvas.height = side;
+  const gl = canvas.getContext('webgl2', { antialias:false, depth:false, stencil:false, preserveDrawingBuffer:false });
+  if (!gl) skip('WebGL2コンテキストを作成できません。');
+  const rendererInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  run.meta.webglRenderer = rendererInfo
+    ? gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL)
+    : gl.getParameter(gl.RENDERER);
+  const shaders = [];
+  let program, buffer;
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    shaders.push(shader);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'シェーダーのコンパイルに失敗しました。');
+    return shader;
+  }
+  try {
+    const vs = compile(gl.VERTEX_SHADER,`#version 300 es
+      in vec2 p;
+      void main() { gl_Position=vec4(p,0.,1.); }`);
+    const fs = compile(gl.FRAGMENT_SHADER,`#version 300 es
+      precision highp float;
+      out vec4 o;
+      uniform float t;
+      void main() {
+        vec2 p=gl_FragCoord.xy/512.;
+        float x=p.x+t, y=p.y-t;
+        for(int i=0;i<32;i++) {
+          x=sin(x*1.71+y*.37)+cos(y*1.33-x*.21);
+          y=sin(y*1.57+x*.41)+cos(x*1.19);
+        }
+        o=vec4(fract(x),fract(y),fract(x*y),1.);
+      }`);
+    program = gl.createProgram();
+    gl.attachShader(program,vs);
+    gl.attachShader(program,fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'WebGLプログラムのリンクに失敗しました。');
+    gl.useProgram(program);
+    buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    gl.viewport(0,0,side,side);
+    const attr = gl.getAttribLocation(program,'p');
+    gl.enableVertexAttribArray(attr);
+    gl.vertexAttribPointer(attr,2,gl.FLOAT,false,0,0);
+    const uniform = gl.getUniformLocation(program,'t');
+    let frame = 0;
+    async function drawBatch() {
+      const start = now();
+      for (let i=0; i<CONFIG.gpuBatchFrames; i++) {
+        gl.uniform1f(uniform,(frame++ & 1023)*.001);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      }
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if (!fence) throw new Error('WebGLの描画完了を追跡できませんでした。');
+      try {
+        gl.flush();
+        // 同期待ちでUIを止めず、ポーリングの待ち時間も描画完了までの計測に含める。
+        do {
+          check(signal);
+          const result = gl.clientWaitSync(fence,0,0);
+          if (result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED) return now()-start;
+          if (result === gl.WAIT_FAILED || gl.isContextLost()) throw new Error('WebGLの描画完了の確認に失敗しました。');
+          if (now()-start > 10000) throw new Error('WebGLの描画完了がタイムアウトしました。');
+          await yieldToPage(signal);
+        } while (true);
+      } finally {
+        gl.deleteSync(fence);
+      }
+    }
+    await drawBatch();
+    if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGLの初期描画に失敗しました。');
+    return { gpu:await repeat(run.reps,signal,async () => {
+      frame = 0;
+      let elapsed = 0, frames = 0;
+      const deadline = now()+30000;
+      while (elapsed < CONFIG.activeMs) {
+        await yieldToPage(signal);
+        if (now() > deadline) throw new Error('WebGLの計測時間を確保できませんでした。');
+        elapsed += await drawBatch();
+        frames += CONFIG.gpuBatchFrames;
+      }
+      return frames*side*side/(elapsed*1000);
+    }) };
+  } finally {
+    if (buffer) gl.deleteBuffer(buffer);
+    if (program) gl.deleteProgram(program);
+    for (const shader of shaders) gl.deleteShader(shader);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+}
+
+async function benchSustained(run, signal) {
+  const duration = run.settings.sustainSec;
+  const samples = [];
+  const start = now();
+  let units = 0, activeMs = 0, nextSample = start + 1000;
+  while (true) {
+    check(signal);
+    const blockStart = now();
+    do {
+      sink = integerKernel(262144,0x12345678);
+      units += 262144;
+    } while (now()-blockStart < 24);
+    const end = now();
+    activeMs += end-blockStart;
+    if (end >= nextSample) {
+      samples.push({ elapsedSec:(end-start)/1000, mops:units/(activeMs*1000), activeMs });
+      units = 0;
+      activeMs = 0;
+      nextSample += 1000 * (Math.floor((end - nextSample)/1000) + 1);
+      stage(`持続負荷 ${Math.min(duration,Math.floor((end-start)/1000))} / ${duration} 秒`,90+9*Math.min(1,(end-start)/(duration*1000)));
+    }
+    if (end-start >= duration*1000) break;
+    await yieldToPage(signal);
+  }
+  if (samples.length < 6) throw new Error('持続負荷の初期・終盤を評価するサンプルが不足しています。');
+  const edge = Math.min(12, Math.max(3, Math.floor(samples.length*.15)));
+  const values = samples.map(sample => sample.mops);
+  const first = median(values.slice(0,edge)), last = median(values.slice(-edge));
+  const retention = last/first*100;
+  run.sustained = {
+    configuredSec:duration, durationSec:(now()-start)/1000,
+    samples, first, last, edge, retention, minimum:Math.min(...values)
+  };
+  return { retention:{ value:retention, samples:[], cv:null } };
+}
+
+function weighted(values, weights, requireAll = false) {
+  let count = 0, weight = 0, fullWeight = 0, sum = 0;
+  const included = [], missing = [];
+  for (const [key, fraction] of Object.entries(weights)) {
+    fullWeight += fraction;
+    const value = values[key];
+    if (positive(value)) {
+      count++;
+      included.push(key);
+      weight += fraction;
+      sum += fraction * Math.log(value);
+    } else {
+      missing.push(key);
+    }
+  }
+  return {
+    value:weight && (!requireAll || !missing.length) ? Math.exp(sum/weight) : null,
+    count, coverage:weight/fullWeight, included, missing, total:count+missing.length
+  };
+}
+function metricIndex(value, reference) {
+  if (!positive(value) || !positive(reference)) return null;
+  const score = value/reference*1000;
+  return positive(score) ? score : null;
+}
+function scoreCategories(raw, references) {
+  const indexes = Object.fromEntries(Object.keys(METRIC).map(key => [key, metricIndex(raw[key], references[key])]));
+  const categories = Object.fromEntries(Object.entries(CATEGORY).map(([key,[,weights]]) =>
+    [key,weighted(indexes,weights,true).value]));
+  return { indexes, categories };
+}
+function rawMetrics(run) {
+  return Object.fromEntries(Object.keys(METRIC).map(key => [key,run.metrics[key]?.value]));
+}
+function sameWorkerGrid(a,b) {
+  return a.workers.length === b.workers.length && a.workers.every((row,i) => row.workers === b.workers[i].workers);
+}
+function deriveScores(run, referenceRun) {
+  const refs = { ...DEFAULT_REF };
+  const calibrated = [];
+  if (referenceRun) {
+    for (const key of Object.keys(refs)) {
+      if (!positive(refs[key]) || !positive(referenceRun.metrics[key]?.value)) continue;
+      if (key === 'retention' && referenceRun.settings.sustainSec !== run.settings.sustainSec) continue;
+      if ((key === 'integerWorkers' || key === 'boardWorkers') && !sameWorkerGrid(run,referenceRun)) continue;
+      refs[key] = referenceRun.metrics[key].value;
+      calibrated.push(key);
+    }
+  }
+  const score = scoreCategories(rawMetrics(run),refs);
+  const byComposite = {};
+  for (const [key,[,weights]] of Object.entries(COMPOSITE)) {
+    const component = weighted(score.categories,weights);
+    byComposite[key] = { ...component, value:run.status === 'completed' ? component.value : null };
+  }
+  const reference = {
+    type:calibrated.length ? 'measured-with-provisional-fallback' : 'provisional',
+    id:referenceRun?.id ?? null, device:referenceRun?.meta.device ?? null,
+    created:referenceRun?.created ?? null, calibrated, values:refs
+  };
+  return { ...score, byComposite, reference };
+}
+
+function currentComparison(a,b) {
+  const rawA = rawMetrics(a), rawB = rawMetrics(b);
+  const aByCount = new Map(a.workers.map(row => [row.workers,row]));
+  const bByCount = new Map(b.workers.map(row => [row.workers,row]));
+  const commonWorkers = [...aByCount.keys()].filter(count => bByCount.has(count)).sort((x,y) => x-y);
+  for (const [key, kernel] of [['integerWorkers','integer'],['boardWorkers','board']]) {
+    rawA[key] = rawB[key] = null;
+    const counts = commonWorkers.filter(count => positive(aByCount.get(count)[kernel]?.value) && positive(bByCount.get(count)[kernel]?.value));
+    if (counts.length) {
+      rawA[key] = Math.max(...counts.map(count => aByCount.get(count)[kernel].value));
+      rawB[key] = Math.max(...counts.map(count => bByCount.get(count)[kernel].value));
+    }
+  }
+  if (a.settings.sustainSec !== b.settings.sustainSec) rawA.retention = rawB.retention = null;
+  const scoresA = scoreCategories(rawA,DEFAULT_REF).categories;
+  const scoresB = scoreCategories(rawB,DEFAULT_REF).categories;
+  for (const key of Object.keys(CATEGORY)) {
+    if (!positive(scoresA[key]) || !positive(scoresB[key])) scoresA[key] = scoresB[key] = null;
+  }
+  return { commonWorkers, scoresA, scoresB };
+}
+function coverageText(result) {
+  return `${result.count}/${result.total}カテゴリ・重み${fmt(result.coverage*100,0)}%`;
+}
+function modeName(mode) {
+  return ({ quick:'Quick', standard:'Standard', deep:'Deep' })[mode] || '不明';
+}
+function rowInto(container, values) {
+  const row = container.insertRow();
+  for (const value of values) row.insertCell().textContent = value;
+}
+function renderComparison() {
+  const box = $('comparison'), a = state.run, b = state.imported;
+  box.replaceChildren();
+  if (!b) return;
+  if (!a || a.status === 'running') {
+    box.textContent = '現在の測定が完了すると比較できます。';
+    return;
+  }
+  if (a.status !== 'completed') {
+    box.textContent = '機器間比較には現在側と読込側の完了結果が必要です。';
+    return;
+  }
+  const result = currentComparison(a,b);
+  const info = document.createElement('p');
+  info.className = 'muted';
+  const notes = [
+    `現在 ${modeName(a.mode)}・${a.reps}回 / 読込 ${modeName(b.mode)}・${b.reps}回`,
+    `共通Worker数 ${result.commonWorkers.length ? result.commonWorkers.join(', ') : 'なし'}`
+  ];
+  if (a.mode !== b.mode) notes.push('通常項目は入力が同じで反復数が異なります。');
+  if (a.settings.sustainSec !== b.settings.sustainSec) notes.push('持続負荷の設定時間が異なるため、持続性能は除外しました。');
+  if (b.meta.userAgent && a.meta.userAgent !== b.meta.userAgent) notes.push('ブラウザの識別情報が異なります。');
+  info.textContent = notes.join('。') + '。';
+  box.append(info);
+  const wrap = document.createElement('div');
+  wrap.className = 'scroll';
+  const table = document.createElement('table');
+  const header = table.createTHead().insertRow();
+  for (const heading of ['比較項目（暫定基準）','現在','読込','差（読込比）']) {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    cell.textContent = heading;
+    header.append(cell);
+  }
+  const tbody = table.createTBody();
+  function compareRow(label, av, bv) {
+    const delta = positive(av) && positive(bv) ? (av/bv-1)*100 : null;
+    rowInto(tbody,[label,fmt(av,1),fmt(bv,1),Number.isFinite(delta) ? `${delta>0?'+':''}${fmt(delta,1)}%` : '—']);
+  }
+  for (const [label,weights] of Object.values(COMPOSITE)) {
+    const left = weighted(result.scoresA,weights), right = weighted(result.scoresB,weights);
+    const members = left.included.map(key => CATEGORY[key][0]).join('、');
+    compareRow(`${label}（${coverageText(left)}）${members ? ' · '+members : ''}`,left.value,right.value);
+  }
+  for (const [key,[label]] of Object.entries(CATEGORY)) {
+    if (positive(result.scoresA[key])) compareRow(label,result.scoresA[key],result.scoresB[key]);
+  }
+  wrap.append(table);
+  box.append(wrap);
+}
+function parseImported(fileData) {
+  if (!plain(fileData) || fileData.app !== APP) throw new Error('DeviceLabの結果JSONを選んでください。');
+  if (fileData.protocol !== PROTOCOL || fileData.version !== VERSION || fileData.schema !== 3) {
+    throw new Error('測定仕様が異なります。両方の端末でDeviceLab 2.0の同じ版を使用してください。');
+  }
+  if (fileData.status !== 'completed') throw new Error('比較・校正には完了した結果が必要です。');
+  const mode = Object.hasOwn(MODE,fileData.mode) ? MODE[fileData.mode] : null;
+  const settings = fileData.settings;
+  if (!mode || !plain(settings) || mode.reps !== fileData.reps || mode.sustainSec !== settings.sustainSec ||
+      !plain(fileData.metrics) || !Array.isArray(fileData.workers) || fileData.workers.length > 32) {
+    throw new Error('測定条件または結果データの形式が不正です。');
+  }
+  const metrics = {};
+  for (const key of Object.keys(METRIC)) {
+    const value = fileData.metrics[key]?.value;
+    if (positive(value)) metrics[key] = { value };
+  }
+  const workers = [];
+  const seen = new Set();
+  for (const row of fileData.workers) {
+    const count = row?.workers;
+    if (!Number.isInteger(count) || count < 1 || count > 32 || seen.has(count) ||
+        !positive(row.integer?.value) || !positive(row.board?.value)) {
+      throw new Error('Workerの測定結果が不正です。');
+    }
+    seen.add(count);
+    workers.push({ workers:count, integer:{ value:row.integer.value }, board:{ value:row.board.value } });
+  }
+  workers.sort((a,b) => a.workers-b.workers);
+  if (workers.length) {
+    if (workers[0].workers !== 1) throw new Error('Workerの基準となる1 Workerの結果がありません。');
+    metrics.integerWorkers = summarizeScaling(workers,'integer').peak.integer;
+    metrics.boardWorkers = summarizeScaling(workers,'board').peak.board;
+  } else {
+    delete metrics.integerWorkers;
+    delete metrics.boardWorkers;
+  }
+  if (!mode.sustainSec) delete metrics.retention;
+  if (!Object.keys(metrics).length) throw new Error('有効な実測値がありません。');
+  const string = value => typeof value === 'string' ? value.slice(0,512) : '';
+  return {
+    mode:fileData.mode,reps:mode.reps, settings:{ sustainSec:mode.sustainSec }, metrics,workers,
+    id:string(fileData.id), created:string(fileData.created),
+    meta:{ device:string(fileData.meta?.device), cpu:string(fileData.meta?.cpu), userAgent:string(fileData.meta?.userAgent) }
+  };
+}
+
+function lineChart(canvas, series, options) {
+  const displayWidth = Math.round(canvas.getBoundingClientRect().width);
+  const height = 260;
+  if (!displayWidth) return;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = displayWidth*ratio;
+  canvas.height = height*ratio;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(ratio,ratio);
+  ctx.font = '11px system-ui';
+  const left = 52, right = displayWidth-17, top = 24, bottom = height-52;
+  const x = value => left + (right-left)*(value-options.xMin)/(options.xMax-options.xMin);
+  const y = value => bottom - (bottom-top)*(value-options.yMin)/(options.yMax-options.yMin);
+  for (let i=0; i<=4; i++) {
+    const value = options.yMin + (options.yMax-options.yMin)*i/4;
+    const tick = y(value);
+    ctx.strokeStyle = '#2a4156';
+    ctx.beginPath(); ctx.moveTo(left,tick); ctx.lineTo(right,tick); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillStyle = '#c4d5e6';
+    ctx.fillText(fmt(value,2),left-5,tick+4);
+  }
+  ctx.textAlign = 'center';
+  for (const tick of options.xTicks) {
+    ctx.strokeStyle = '#2a4156';
+    ctx.beginPath(); ctx.moveTo(x(tick),bottom); ctx.lineTo(x(tick),bottom+5); ctx.stroke();
+    ctx.fillStyle = '#c4d5e6';
+    ctx.fillText(fmt(tick,1),x(tick),bottom+18);
+  }
+  ctx.fillText(options.xLabel,(left+right)/2,height-11);
+  ctx.textAlign = 'left';
+  ctx.fillText(options.yLabel,8,15);
+  for (const { points,color } of series) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const [i,[vx,vy]] of points.entries()) {
+      if (i) ctx.lineTo(x(vx),y(vy));
+      else ctx.moveTo(x(vx),y(vy));
+    }
+    ctx.stroke();
+    for (const [vx,vy] of points) {
+      ctx.beginPath(); ctx.arc(x(vx),y(vy),2.5,0,Math.PI*2); ctx.fill();
+    }
+  }
+}
+function renderCharts() {
+  const run = state.run;
+  if (!run || run.status === 'running') return;
+  if (run.workers.length) {
+    const rows = run.workers;
+    const series = [['integer','#8cc8ff'],['board','#83e1ba']].map(([key,color]) => ({
+      color, points:rows.map(row => [row.workers,row[key].value/rows[0][key].value])
+    }));
+    const xmax = Math.max(2,rows.at(-1).workers);
+    const xTicks = xmax <= 8
+      ? Array.from({length:rows.at(-1).workers},(_,i) => i+1)
+      : [...new Set([1,Math.round(xmax/4),Math.round(xmax/2),Math.round(xmax*3/4),xmax])];
+    const ymax = Math.max(2, Math.ceil(Math.max(...series.flatMap(line => line.points.map(([,value]) => value)))*1.05));
+    lineChart($('workerChart'),series,{ xMin:1,xMax:xmax,yMin:0,yMax:ymax,xTicks,xLabel:'Worker数',yLabel:'倍率（青＝整数、緑＝盤面）' });
+  }
+  if (run.sustained) {
+    const points = run.sustained.samples.map(sample => [sample.elapsedSec,sample.mops]);
+    const values = points.map(([,value]) => value);
+    const duration = run.sustained.configuredSec;
+    lineChart($('sustainChart'),[{color:'#83e1ba',points}],{
+      xMin:0,xMax:Math.max(duration,points.at(-1)[0]),
+      yMin:Math.min(...values)*.95,yMax:Math.max(...values)*1.05,
+      xTicks:[0,duration/3,duration*2/3,duration],xLabel:'実経過（秒）',yLabel:'M回/s'
+    });
+  }
+}
+
+const STEPS = [
+  ['preflight','事前チェック',3,preflight],
+  ['single','CPU Single',8,benchSingle],
+  ['workers','Workerスケーリング',19,benchWorkers],
+  ['memory','メモリ',43,benchMemory],
+  ['board','合成盤面評価',54,benchBoard],
+  ['browser','ブラウザ',65,benchBrowser],
+  ['storage','IndexedDB',77,benchStorage],
+  ['gpu','WebGL2',86,benchGPU],
+  ['sustain','持続負荷',90,benchSustained]
+];
+const RUN_STATUS = {
+  completed:'完了', partial:'一部失敗', stopped:'中断', error:'エラー', running:'測定中'
+};
+const TEST_STATUS = {
+  completed:'完了', unavailable:'測定不可', skipped:'対象外', error:'失敗',
+  stopped:'中断', pending:'未実行'
+};
+function referenceForDisplay() {
+  return $('useReference').checked ? state.imported : null;
+}
+function renderResults() {
+  const run = state.run;
+  if (!run || run.status === 'running') return;
+  run.scoring = deriveScores(run,referenceForDisplay());
+  const { indexes,categories,byComposite,reference } = run.scoring;
+  const scoreContainer = $('scores');
+  scoreContainer.replaceChildren();
+  $('scorePanel').hidden = false;
+  $('metricPanel').hidden = false;
+  function card(label, value, caption) {
+    const box = document.createElement('div');
+    box.className = 'score';
+    const title = document.createElement('small'), score = document.createElement('strong');
+    title.textContent = label;
+    score.textContent = fmt(value,1);
+    box.append(title,score);
+    if (caption) {
+      const detail = document.createElement('small');
+      detail.textContent = caption;
+      box.append(detail);
+    }
+    scoreContainer.append(box);
+  }
+  for (const [key, [label]] of Object.entries(COMPOSITE)) {
+    const component = byComposite[key];
+    card(label,component.value,run.status === 'completed'
+      ? coverageText(component)
+      : `${RUN_STATUS[run.status]}・総合点なし`);
+  }
+  for (const [key,[label]] of Object.entries(CATEGORY)) card(label,categories[key]);
+  $('referenceInfo').textContent = reference.calibrated.length
+    ? `1000点＝${reference.device || referenceForDisplay()?.meta.cpu || '読み込んだ端末'}の実測値（${reference.calibrated.length}項目）。対応する基準値がない項目は暫定値を使用。`
+    : '1000点＝暫定基準。基準機の実測で校正するには、完了JSONを読み込んで採点基準に指定してください。';
+  $('metrics').replaceChildren();
+  for (const [key,[label,unit]] of Object.entries(METRIC)) {
+    const record = run.metrics[key];
+    if (!record) continue;
+    rowInto($('metrics'),[
+      label,`${fmt(record.value,3)} ${unit}`,record.samples.length || '時系列',record.cv === null ? '—' : `${fmt(record.cv*100,1)}%`,fmt(indexes[key],1)
+    ]);
+  }
+  const unavailable = STEPS.filter(([key]) => run.tests[key].status !== 'completed').map(([key,label]) => {
+    const test = run.tests[key];
+    return `${label}（${TEST_STATUS[test.status]}${test.message ? ' · '+test.message : ''}）`;
+  });
+  $('availability').textContent = unavailable.join(' / ');
+  const diagnosis = [];
+  for (const [key,[label]] of Object.entries(COMPOSITE)) {
+    const component = byComposite[key];
+    if (component.value && component.missing.length) {
+      diagnosis.push(`${label}の対象外項目は${component.missing.map(k => CATEGORY[k][0]).join('、')}です。`);
+    }
+  }
+  if (run.meta.webglRenderer) diagnosis.push(`WebGL描画環境は${run.meta.webglRenderer}です。`);
+  if (run.preflight) {
+    const variation = run.preflight.cv;
+    diagnosis.push(`事前CPU測定のCVは${fmt(variation*100,1)}%です。`);
+    if (variation > .10) diagnosis.push('事前測定のばらつきが大きめです。結果を比べる際は実測値のCVも確認してください。');
+  }
+  $('workerPanel').hidden = !run.workers.length;
+  $('workerRows').replaceChildren();
+  if (run.workers.length) {
+    const one = run.workers[0];
+    for (const row of run.workers) {
+      const describe = key => `${fmt(row[key].value,2)} · ${fmt(row[key].value/one[key].value,2)}倍 · CV ${fmt(row[key].cv*100,1)}%`;
+      rowInto($('workerRows'),[row.workers,fmt(row.startupMs,1),describe('integer'),describe('board')]);
+    }
+    const integer = summarizeScaling(run.workers,'integer'), board = summarizeScaling(run.workers,'board');
+    if (run.recommendations) {
+      // 95%は処理速度とWorker消費の折り合いをつける運用上の目安。10% CVも注意表示の目安。
+      const noisy = [['integer',integer],['board',board]].some(([key,summary]) =>
+        Math.max(summary.chosen[key].cv || 0,summary.peak[key].cv || 0) > .10);
+      $('recommendation').textContent = `推奨の目安は整数 ${integer.chosen.workers} Worker、盤面 ${board.chosen.workers} Workerです。各最大中央値の95%以上を記録した最少構成です。${noisy ? '候補または最大構成のCVが10%を超えています。' : ''}`;
+      diagnosis.push(`合成盤面の最大処理速度は、同じ処理を行う1 Workerの${fmt(board.speedup,2)}倍です。`);
+    } else {
+      $('recommendation').textContent = '測定済みの構成を表示しています。推奨数の判定にはWorker測定の完了が必要です。';
+    }
+  }
+  $('sustainPanel').hidden = !run.sustained;
+  if (run.sustained) {
+    const s = run.sustained;
+    $('sustainNote').textContent = `実経過 ${fmt(s.durationSec,2)}秒。初期 ${fmt(s.first)} → 終盤 ${fmt(s.last)} M回/s（各${s.edge}点の中央値）。維持率 ${fmt(s.retention,2)}%・最低 ${fmt(s.minimum)} M回/s。`;
+  }
+  $('diagnosis').textContent = diagnosis.join(' ');
+  renderCharts();
+  renderComparison();
+}
+function collectSettings(mode, requested) {
+  const logical = navigator.hardwareConcurrency || null;
+  return {
+    ...CONFIG, sustainSec:MODE[mode].sustainSec,
+    requestedMaxWorkers:requested, effectiveMaxWorkers:Math.min(32,requested || logical || 4)
+  };
+}
+function collectMeta() {
+  const textFrom = id => $(id).value.trim();
+  return {
+    device:textFrom('device'), cpu:textFrom('cpu'), gpu:textFrom('gpu'), ramGB:Number($('ram').value) || null,
+    storage:textFrom('storage'), secondaryStorage:textFrom('secondaryStorage'),
+    notes:textFrom('notes'), userAgent:navigator.userAgent, webglRenderer:null,
+    logicalCPUs:navigator.hardwareConcurrency || null, memoryHintGB:navigator.deviceMemory || null,
+    screen:{ width:screen.width, height:screen.height, pixelRatio:devicePixelRatio || 1 },
+    crossOriginIsolated:globalThis.crossOriginIsolated
+  };
+}
+function updateEnvironment() {
+  const logical = navigator.hardwareConcurrency || null;
+  const auto = Math.min(32,logical || 4);
+  $('environment').textContent = `論理CPU（ブラウザ報告） ${logical ?? '不明'}。自動設定は最大${auto} Worker。Worker ${typeof Worker === 'function' ? '対応' : '非対応'}。`;
+}
+function resetDisplay() {
+  for (const key of ['scorePanel','metricPanel','workerPanel','sustainPanel','logPanel']) $(key).hidden = true;
+  for (const key of ['scores','metrics','workerRows','log','diagnosis','recommendation','sustainNote','availability','referenceInfo']) {
+    $(key).replaceChildren();
+  }
+  renderComparison();
+}
+function finish(run,label,progress) {
+  run.finished = new Date().toISOString();
+  stage(label,progress);
+  log(label);
+}
+async function start() {
+  if (state.controller) return;
+  if (!$('maxWorkers').reportValidity() || !$('ram').reportValidity()) return;
+  if (document.hidden) { stage('タブを表示してから測定を開始してください。',0); return; }
+  const mode = $('mode').value;
+  const controller = new AbortController();
+  const run = {
+    app:APP, version:VERSION, schema:3, protocol:PROTOCOL,
+    id:`${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint32Array(2)),value => value.toString(36)).join('-')}`,
+    created:new Date().toISOString(), finished:null, status:'running', mode, reps:MODE[mode].reps,
+    meta:collectMeta(), settings:collectSettings(mode,Number($('maxWorkers').value) || 0),
+    tests:Object.fromEntries(STEPS.map(([key]) => [key,{ status:'pending' }])),
+    metrics:{}, workers:[], workerTotals:{}, sustained:null, preflight:null, recommendations:null
+  };
+  state.run = run;
+  state.controller = controller;
+  resetDisplay();
+  $('settings').disabled = $('start').disabled = $('save').disabled = $('importBtn').disabled = $('useReference').disabled = true;
+  $('stop').disabled = false;
+  const signal = controller.signal;
+  let stepKey = null;
+  try {
+    for (const [key,label,progress,measure] of STEPS) {
+      stepKey = key;
+      stage(label,progress);
+      await yieldToPage(signal);
+      if (key === 'sustain' && !run.settings.sustainSec) {
+        run.tests[key] = { status:'skipped', message:'Quickモード' };
+        continue;
+      }
+      try {
+        log(`${label}を測定`);
+        const metrics = await measure(run,signal);
+        check(signal);
+        if (metrics) Object.assign(run.metrics,metrics);
+        run.tests[key] = { status:'completed' };
+      } catch (error) {
+        check(signal);
+        const unavailable = error.name === 'Unavailable' || error.name === 'SecurityError' || error.name === 'QuotaExceededError';
+        run.tests[key] = { status:unavailable ? 'unavailable' : 'error', message:error.message || String(error) };
+        log(`${label} · ${TEST_STATUS[run.tests[key].status]} · ${run.tests[key].message}`);
+      }
+    }
+    const measured = Object.keys(run.metrics).length > 0;
+    const hasError = Object.values(run.tests).some(test => test.status === 'error');
+    run.status = !measured ? 'error' : hasError ? 'partial' : 'completed';
+    finish(run,RUN_STATUS[run.status],100);
+  } catch (error) {
+    run.status = signal.aborted ? 'stopped' : 'error';
+    run.reason = error?.message || String(error);
+    if (stepKey) run.tests[stepKey] = { status:run.status, message:run.reason };
+    finish(run,`${RUN_STATUS[run.status]} · ${run.reason}`,$('progress').value);
+  } finally {
+    state.controller = null;
+    $('settings').disabled = $('start').disabled = $('save').disabled = $('importBtn').disabled = $('useReference').disabled = false;
+    $('stop').disabled = true;
+    renderResults();
+  }
+}
+function stop(reason) {
+  if (!state.controller || state.controller.signal.aborted) return;
+  $('stop').disabled = true;
+  stage('停止処理中',$('progress').value);
+  state.controller.abort(new DOMException(reason,'AbortError'));
+}
+function save() {
+  const run = state.run;
+  if (!run || run.status === 'running') return;
+  const data = new Blob([JSON.stringify(run,null,2)],{type:'application/json'});
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(data);
+  link.href = url;
+  link.download = `devicelab_${run.created.slice(0,10)}_${run.status}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+$('start').addEventListener('click',start);
+$('stop').addEventListener('click',() => stop('停止ボタンで中断しました。'));
+$('save').addEventListener('click',save);
+$('importBtn').addEventListener('click',() => $('importFile').click());
+$('importFile').addEventListener('change',async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file || state.controller) return;
+  $('useReference').checked = false;
+  try {
+    if (file.size > 2 * MiB) throw new Error('結果JSONは2 MiBまで読み込めます。');
+    const reference = parseImported(JSON.parse(await file.text()));
+    if (state.controller) return;
+    state.imported = reference;
+    $('importMessage').textContent = `読込済み · ${reference.meta.device || reference.meta.cpu || '端末名なし'} · ${modeName(reference.mode)} · ${reference.created || '測定日時なし'}`;
+    $('importMessage').className = '';
+    $('calibrationLabel').hidden = false;
+  } catch (error) {
+    state.imported = null;
+    $('importMessage').textContent = `読込エラー · ${error.message}`;
+    $('importMessage').className = 'notice';
+    $('calibrationLabel').hidden = true;
+  }
+  renderResults();
+  renderComparison();
+});
+$('useReference').addEventListener('change',renderResults);
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) stop('測定タブが非表示になりました。');
+});
+if (typeof ResizeObserver === 'function') {
+  const chartResize = new ResizeObserver(renderCharts);
+  chartResize.observe($('workerPanel'));
+  chartResize.observe($('sustainPanel'));
+} else {
+  window.addEventListener('resize',renderCharts);
+}
+updateEnvironment();
+</script>
+</body>
+</html>
