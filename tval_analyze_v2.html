@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>TVAL Analytics Lab v2.2 ｜ 視聴率総合分析ラボ</title>
+  <title>TVAL Analytics Lab v2.3 ｜ 視聴率総合分析ラボ</title>
   <style>
     * {
       box-sizing: border-box;
@@ -580,7 +580,7 @@
     }
   </style>
   <header>
-    <i></i><b>TVAL Analytics Lab</b><small>v2.2　視聴率総合分析ラボ</small><span style="flex: 1"></span
+    <i></i><b>TVAL Analytics Lab</b><small>v2.3　視聴率総合分析ラボ</small><span style="flex: 1"></span
     ><small id="count"></small><button id="theme">◐ 配色</button
     ><button class="primary" onclick="go(11)">＋ 取り込み</button>
   </header>
@@ -704,7 +704,7 @@
           prior: "",
           until: "",
           group: 0,
-          axis: "RCI",
+          axis: "加重評価",
           focus: "",
           meta: "",
           dark: false,
@@ -1218,7 +1218,7 @@
         if (
           [0, 4, 5, 6, 10].includes(page) ||
           ([1, 7].includes(page) &&
-            ["合計", "合計比", "コア/世帯", "ARI", "RCI", "CAI", "CE"].includes(f.metric))
+            ["合計", "合計比", "コア/世帯", "加重評価", "ARI", "RCI", "CAI", "CE"].includes(f.metric))
         )
           f = { ...f, kind: 2 };
         if (page === 6) f = { ...f, group: f.sensitivityGroup === 1 ? 1 : 0 };
@@ -1228,6 +1228,7 @@
             "平均",
             "シェア%",
             "コア/世帯",
+            "加重評価",
             "ARI",
             "RCI",
             "CAI",
@@ -1494,6 +1495,7 @@
             共通分: common,
             "収録%": cov,
             "推定%": 100 * div(est, l),
+            加重評価: common ? ((1-w)*h+w*c)/common : NaN,
             ARI: weighted(h / common, c / common),
             RCI: mean(rc),
             CAI: 100 * div(sc, sh),
@@ -1697,7 +1699,7 @@
             ratio: 100 * div(paired[1], paired[0]),
           };
         }
-        const sharedMetrics = ["ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"],
+        const sharedMetrics = ["加重評価", "ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"],
           marketMetrics = ["合計", "合計比", "HHI", "Neff", "最大%", "上位2シェア%", "上位3シェア%"];
         function series(ts, step, m, origin) {
           let size = +step || 0,
@@ -1818,7 +1820,7 @@
             }[m] || m,
             rows,
             "line",
-            { metric: m, step, origin, split: !global && !shared && kinds.length === 2 },
+            { metric: m, step, origin, split: !global && !shared && kinds.length === 2, indexed: kinds.length === 1 && kinds[0] === 2 && !shared && !global },
           );
         }
         function combined(rows, program = false) {
@@ -1836,6 +1838,7 @@
               "コア／世帯": x["コア/世帯"],
               世帯シェア: h?.["シェア%"],
               コアシェア: c?.["シェア%"],
+              加重評価: x.加重評価,
               ARI: x.ARI,
               ...(program
                 ? {
@@ -1879,7 +1882,7 @@
             "値",
           );
           panels.at(-1).metric = "コア/世帯";
-          add("局別の視聴率とシェア", main);
+          add("局別の視聴率とシェア", main, "table", {columns:["放送局","世帯","コア","コア／世帯","世帯シェア","コアシェア","加重評価"]});
           add(
             "6局内の順位",
             main.map((r) => {
@@ -1910,14 +1913,14 @@
           if (!a.common) lines.push("6局すべての世帯・コアがそろう時点がありません。");
           else if (!valid(a.ratio)) lines.push("共通時点の世帯合計がゼロのため比率は算出できません。");
           note("分析メモ", lines);
-          let best = ranked(main, "ARI")[0];
+          let best = ranked(main, "加重評価")[0];
           note("総合評価", [
             best
-              ? "総合視聴力の上位は" +
+              ? "加重評価の上位は" +
                 best.放送局 +
                 "（" +
-                fmt(best.ARI) +
-                "）。世帯とコアの規模を固定基準に対して比較した独自指標です。"
+                fmt(best.加重評価) +
+                "点）。世帯"+Math.round((1-w)*100)+"%・コア"+Math.round(w*100)+"%の単純加重平均です。実測視聴率ではありません。"
               : "世帯とコアの共通時点で視聴規模と競争力を比較します。",
           ]);
         }
@@ -2219,8 +2222,8 @@
             if (compare.length) add("曜日×時分照合", compare);
           }
           if (page === 5) {
-            for (let m of ["ARI", "RCI", "CAI", "CE"])
-              bars(m + (m === "CE" ? " ｜ pt" : " ｜ 指数"), first, m, m === "CE");
+            for (let m of ["加重評価", "ARI", "RCI", "CAI", "CE"])
+              bars(m + (m === "CE" ? " ｜ pt" : m === "加重評価" ? " ｜ 点" : " ｜ 指数"), first, m, m === "CE");
             for (let [x, y] of [
               ["H平均", "C平均"],
               ["ARI", "RCI"],
@@ -2240,7 +2243,7 @@
             }
             add(
               "共通時点の独自指標",
-              first.map((r) => pick(r, ["対象", "ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"])),
+              first.map((r) => pick(r, ["対象", "加重評価", "ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"])),
             );
           }
           if (page === 1 || page === 7) {
@@ -2458,7 +2461,7 @@
                   "世帯",
                   "コア",
                   "コア／世帯",
-                  "ARI",
+                  "加重評価",
                   "放送分",
                   "世帯収録%",
                   "コア収録%",
@@ -2568,7 +2571,7 @@
               calc = (r, w, H, C) =>
                 axis === "RCI"
                   ? r.H配点 * (1 - w) + r.C配点 * w
-                  : 100 * ((1 - w) * div(r.H平均, H) + w * div(r.C平均, C)),
+                  : axis === "加重評価" ? (1-w)*r.H平均+w*r.C平均 : 100 * ((1 - w) * div(r.H平均, H) + w * div(r.C平均, C)),
               pairs = [];
             a = a.filter((r) => valid(calc(r, w, H, C)));
             for (let [i, r] of a.entries())
@@ -3234,7 +3237,7 @@
           " ",
         ),
       metrics =
-        "平均 合計 合計比 コア/世帯 シェア% ARI RCI CAI CE PI VRI 標準偏差 P10 DMI 平均順位 首位% HHI Neff 最大% 上位2シェア% 上位3シェア%".split(
+        "平均 合計 合計比 コア/世帯 シェア% 加重評価 ARI RCI CAI CE PI VRI 標準偏差 P10 DMI 平均順位 首位% HHI Neff 最大% 上位2シェア% 上位3シェア%".split(
           " ",
         ),
       colors = ["#4788eb", "#e68a22", "#069f86", "#e85470", "#9366da", "#909b28"],
@@ -3382,7 +3385,7 @@
       send("render", { f });
     }
     const captions = {
-      ARI: "総合視聴力",
+      ARI: "基準比指数",
       RCI: "同時間帯競争力",
       CAI: "コア特化度",
       CE: "コア超過獲得量",
@@ -3400,7 +3403,8 @@
       C平均: "コア平均",
     };
     const descriptions = {
-      ARI: "世帯とコアの視聴規模を固定基準と比較します。100が設定基準です。",
+      加重評価: "世帯・コアの視聴率を設定比重で単純加重平均した評価点。実測視聴率ではなく、基準100はありません。",
+      ARI: "任意の固定基準に対する指数。初期の世帯6%・コア3%を100とします。業界平均ではありません。基準の違いにより生の視聴率への重みは単純加重評価と異なります。",
       RCI: "同じ時間の裏番組に対する強さです。100が6局均等の水準です。",
       CAI: "世帯シェアに比べたコアシェアの強さです。100で均衡します。",
       CE: "世帯視聴率から見込まれるコア視聴率との差をポイントで示します。",
@@ -3427,9 +3431,10 @@
           合計: "6局合計視聴率",
           合計比: "6局合計のコア／世帯比",
           "シェア%": "局別シェア",
-          平均順位: "局別順位",
+          平均順位: "局別平均順位",
         })[k] || human(k),
       unit = (k) =>
+        k === "加重評価" ? "点" : k === "ARI平均" ? "" : k === "ARI差" ? "指数pt" : k === "ARI積算" ? "指数・分" :
         ["平均", "合計", "合計比", "コア/世帯", "P10", "標準偏差"].includes(k) || k?.endsWith("%")
           ? "%"
           : ["CE", "DMI"].includes(k)
@@ -3447,7 +3452,7 @@
             : x
           : valid(x)
             ? fmt(x) +
-              ([
+              (k === "加重評価" ? "点" : [
                 "合計",
                 "世帯",
                 "コア",
@@ -3508,6 +3513,7 @@
               "平均",
               "シェア%",
               "コア/世帯",
+              "加重評価",
               "ARI",
               "RCI",
               "CAI",
@@ -3533,9 +3539,9 @@
       if (
         [2, 3, 8, 9].includes(page) ||
         ([1, 7].includes(page) &&
-          !["合計", "合計比", "コア/世帯", "ARI", "RCI", "CAI", "CE"].includes(F.metric))
+          !["合計", "合計比", "コア/世帯", "加重評価", "ARI", "RCI", "CAI", "CE"].includes(F.metric))
       )
-        body += S("kind", "視聴者区分", ["世帯", "コア", "双方", "統合指数"]);
+        body += S("kind", "視聴者区分", ["世帯", "コア", "双方", "基準比指数"]);
       body +=
         '<details class="stations"><summary>表示局　' +
         (F.stations.length === 6 ? "全6局" : F.stations.length + "局") +
@@ -3564,7 +3570,7 @@
           );
       if (page === 6)
         body +=
-          S("axis", "評価方法", ["ARI", "RCI"]) +
+          S("axis", "評価方法", ["加重評価", "ARI", "RCI"]) +
           select("sensitivityGroup", "比較", ["放送局", "番組"], F.sensitivityGroup || 0);
       if (page === 9)
         body +=
@@ -3587,8 +3593,10 @@
           '<div class="eval row">' +
           input("house", "世帯比重 %", 100 - F.w, "number", "min=0 max=100") +
           I("w", "コア比重 %", "number", "min=0 max=100") +
+          '<details><summary>基準比指数の詳細設定</summary><div class="row">' +
           I("H", "世帯基準 %", "number", "min=0.01 step=0.1") +
           I("C", "コア基準 %", "number", "min=0.01 step=0.1") +
+          "<small>この設定は基準比指数だけに適用します。</small></div></details>" +
           btn("設定を保存", "preset()") +
           btn("初期値に戻す", 'send("render",{f:{...F,H:"6",C:"3",w:70}})') +
           select("preset", "保存済み設定", [
@@ -3915,6 +3923,26 @@
       let size = 10 ** Math.floor(Math.log10(n));
       return ([1, 2, 2.5, 5, 10].find((x) => x * size >= n) || 10) * size;
     }
+    function axisRange(min,max,metric,mode,indexMetric,rankCount,fixedMin,fixedMax) {
+      if (!valid(min) || !valid(max)) {min=0;max=1;}
+      if (metric==="順位") return [1,Math.max(2,rankCount),Math.max(1,Math.ceil((rankCount-1)/7))];
+      if (metric==="HHI") return [0,1,.2];
+      if (metric==="Neff") return [1,6,1];
+      if (metric==="CE" || metric==="DMI" || min<0 && metric!=="平均順位") {
+        let inc=nice((Math.max(Math.abs(min),Math.abs(max))||1)/3), top=inc*Math.max(1,Math.ceil(Math.max(Math.abs(min),Math.abs(max))/inc));
+        return [-top,top,inc];
+      }
+      if(mode==="fixed" && fixedMin!=="" && fixedMax!=="" && valid(+fixedMin) && valid(+fixedMax) && +fixedMin<+fixedMax && +fixedMin>= (metric==="平均順位"?1:0) && (metric!=="平均順位" || +fixedMax<=6))
+        return [+fixedMin,+fixedMax,nice((+fixedMax-+fixedMin)/5)];
+      if(metric==="平均順位" && mode==="zero") return [1,6,1];
+      if(indexMetric) {min=Math.min(min,100);max=Math.max(max,100);}
+      if(mode==="auto" || mode==="fixed"){
+        let span=max-min || Math.max(Math.abs(max)*.1,.1), inc=nice(span*1.16/5), floor=metric==="平均順位"?1:0, ceiling=metric==="平均順位"?6:Infinity;
+        let low=Math.max(floor,Math.floor((min-span*.08)/inc)*inc), high=Math.min(ceiling,Math.ceil((max+span*.08)/inc)*inc);
+        if(high>low) return [low,high,inc];
+      }
+      let inc=nice((max||1)/5);return [0,inc*Math.max(1,Math.ceil(max/inc)),inc];
+    }
     const chartSizes = new WeakMap();
     const resizePlots = new ResizeObserver((entries) => {
       for (let entry of entries) {
@@ -3940,8 +3968,10 @@
         selected = null,
         split = p.split;
       let metric = p.metric || (p.sensitivity ? "順位" : ""),
+        displayMetric = p.indexed ? ({平均:"ARI平均",P10:"ARI平均",標準偏差:"ARI平均",DMI:"ARI差",VRI:"ARI積算",合計:"ARI平均"}[metric] || metric) : metric,
         rank = ["順位", "平均順位"].includes(metric),
-        indexMetric = ["ARI", "RCI", "CAI", "PI", "RCI10"].includes(metric);
+        indexMetric = ["ARI", "RCI", "CAI", "PI", "RCI10"].includes(metric) || (p.indexed && metric === "平均");
+      let axisMode = (!+p.step && p.step || ["コア/世帯","合計比","ARI","RCI","CAI","PI","平均順位","加重評価"].includes(metric)) ? "auto" : "zero", independent = false, fixedMin = "", fixedMax = "";
       const shade = (k) =>
         k === "6局合計"
           ? F.dark
@@ -3978,6 +4008,15 @@
         draw();
       }
       if (line) {
+        if (!["順位","HHI","Neff","CE","DMI"].includes(metric)) {
+          const controls=document.createElement("details");
+          controls.innerHTML='<summary>縦軸設定</summary><div class="row"><label>縦軸<select><option value="auto">自動調整（変動重視）</option><option value="zero">ゼロ基準（規模重視）</option><option value="fixed">任意範囲</option></select></label><label>下限<input type="number" step="any"></label><label>上限<input type="number" step="any"></label>'+(p.split?'<label>世帯・コア縮尺<select><option value="shared">共通</option><option value="independent">独立</option></select></label>':'')+'<small></small></div>';
+          const sels=controls.querySelectorAll("select"), inputs=controls.querySelectorAll("input"), msg=controls.querySelector("small");
+          sels[0].value=axisMode;
+          function applyAxis(){axisMode=sels[0].value;fixedMin=inputs[0].value;fixedMax=inputs[1].value;independent=sels[1]?.value==="independent";inputs.forEach(e=>e.disabled=axisMode!=="fixed");msg.textContent=axisMode==="fixed" && (fixedMin===""||fixedMax===""||!(+fixedMin<+fixedMax)||+fixedMin<(metric==="平均順位"?1:0)||(metric==="平均順位"&&+fixedMax>6))?"有効な上下限を入力してください（未設定時は自動調整）。":"";draw();}
+          inputs.forEach(e=>e.disabled=axisMode!=="fixed");
+          controls.onchange=applyAxis;legend.append(controls);
+        }
         for (let args of [[0.5], [2], [1, -0.5], [1, 0.5]]) buttons.shift().onclick = () => zoom(...args);
         if (p.split) {
           let toggle = document.createElement("button");
@@ -4077,7 +4116,7 @@
                     .map(([k, v]) => [
                       k.startsWith("#")
                         ? human(k.slice(1)) + (k === "#期待分" ? "" : " 有効分")
-                        : human(k) + (keys.includes(k) ? " " + unit(metric) : ""),
+                        : human(k) + (keys.includes(k) ? " " + unit(displayMetric) : ""),
                       v,
                     ]),
                 ),
@@ -4106,36 +4145,12 @@
           x1 = view.at(-1).x,
           visible = keys.filter((k) => !hidden.has(k));
         let X = (x) => (x1 === x0 ? (left + right) / 2 : left + ((right - left) * (x - x0)) / (x1 - x0));
-        let low = 0,
-          high = indexMetric ? 100 : 0;
-        for (let r of view)
-          for (let k of visible)
-            if (valid(r[k])) {
-              low = Math.min(low, r[k]);
-              high = Math.max(high, r[k]);
-            }
-        let signed = ["DMI", "CE"].includes(metric) || low < 0,
-          inc = nice((high - low || 1) / 5);
-        if (signed) {
-          inc = nice((Math.max(-low, high) || 1) / 3);
-          high = inc * Math.ceil((Math.max(-low, high) || 1) / inc);
-          low = -high;
-        } else high = inc * Math.max(1, Math.ceil(high / inc));
-        if (rank) {
-          low = 1;
-          high = p.sensitivity ? Math.max(2, keys.length) : 6;
-          inc = Math.max(1, Math.ceil((high - 1) / 7));
+        function extent(keys) {
+          let min=Infinity,max=-Infinity;
+          for(const r of view)for(const k of keys)if(!hidden.has(k)&&valid(r[k])){min=Math.min(min,r[k]);max=Math.max(max,r[k]);}
+          return axisRange(min,max,metric,axisMode,indexMetric,p.sensitivity?keys.length:6,fixedMin,fixedMax);
         }
-        if (metric === "HHI") {
-          low = 0;
-          high = 1;
-          inc = 0.2;
-        }
-        if (metric === "Neff") {
-          low = 1;
-          high = 6;
-          inc = 1;
-        }
+        const commonAxis=extent(visible);
         const label = (x, y, t, align = "middle", bold = false) =>
           (svg +=
             '<text x="' +
@@ -4212,17 +4227,19 @@
         }
         if (span && ticks.length < 2) ticks = [x0, x1];
         for (let [panel, series] of panes.entries()) {
+          let [low,high,inc]=split && independent ? extent(series) : commonAxis;
           let top = pad + panel * (h + pad),
             Y = (v) => top + h * (rank ? (v - low) / (high - low) : (high - v) / (high - low));
-          if (split) label(12, top - 13, panel ? "コア" : "世帯", "start", true);
-          for (let j = 0; j <= Math.round((high - low) / inc); j++) {
+          if (split) label(12, top - 13, (panel ? "コア" : "世帯")+(independent?"（独立縮尺）":""), "start", true);
+          if(low>0 && !rank) label(right,top-13,"縦軸下限 "+fmt(low)+unit(displayMetric),"end");
+          for (let j = 0; j <= Math.floor((high - low) / inc + 1e-8); j++) {
             let v = low + j * inc;
             if (v > high + 1e-8) break;
             let y = Y(v);
             path("M" + left + " " + y + "H" + right, ink, 1, v === 0 ? 0.3 : 0.12);
-            label(left - 9, y + 4, fmt(+v.toFixed(8)) + unit(metric), "end");
+            label(left - 9, y + 4, fmt(+v.toFixed(8)) + unit(displayMetric), "end");
           }
-          if (indexMetric) {
+          if (indexMetric && low<=100 && high>=100) {
             path("M" + left + " " + Y(100) + "H" + right, "#b77715", 1.5);
             label(right, Y(100) - 6, "基準 100", "end", true);
           }
@@ -4231,6 +4248,8 @@
             if (panel === panes.length - 1)
               label(X(x), top + h + 23, dateLabel(x), X(x) > W - 52 ? "end" : "middle");
           }
+          const clip="plotclip"+i+"-"+panel;
+          svg+='<defs><clipPath id="'+clip+'"><rect x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+h+'"/></clipPath></defs><g clip-path="url(#'+clip+')">';
           for (let k of series) {
             if (hidden.has(k)) continue;
             let d = "",
@@ -4283,6 +4302,7 @@
               !split && p.split && k.endsWith("世帯") ? 0.58 : 1,
             );
           }
+          svg+="</g>";
         }
         area.innerHTML =
           '<svg xmlns="http://www.w3.org/2000/svg" tabindex="0" role="img" aria-label="' +
@@ -4327,7 +4347,7 @@
                   "<tr><td>" +
                   esc(human(k)) +
                   "</td><td>" +
-                  valueText(r[k], metric) +
+                  valueText(r[k], displayMetric) +
                   "</td>" +
                   (r["#期待分"] != null ? "<td>" + fmt(r["#" + k]) + " / " + fmt(r["#期待分"]) + "</td>" : "") +
                   "</tr>",
@@ -4564,7 +4584,7 @@
         input("meta", "地域・年齢定義・集計法", F.meta) +
         input("files", "複数選択", "", "file", 'multiple accept=".csv,.zip,.json"') +
         btn("内容を確認", "parseFiles()", true) +
-        btn("旧版DBを読む", "parseFiles(true)") +
+        '<details><summary>旧版からの移行（v1利用者のみ）</summary>' + btn("旧版DBを読む", "parseFiles(true)") + "</details>" +
         '</div><div id="pending"></div></article>' +
         '<article><h2>02　保存・移行</h2><p id="space"></p><p>端末内に自動保存。復元にはJSONを使用。CSVは統合後の全期間を0.1%単位で出力します。</p><div class="row">' +
         btn("バックアップJSON", 'saveFile("backup",0)', true) +
