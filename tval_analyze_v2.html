@@ -1570,7 +1570,7 @@
               title,
               ranked(rows, m).map((r) => ({ 対象: r.対象, 値: r[m] })),
               "bars",
-              { diverge, metric: m },
+              { diverge, metric: m, indexed: rows.length>0 && rows.every(r=>r.系列==="ARI") && !["ARI","RCI","CAI","CE","RCI10","加重評価","コア/世帯"].includes(m) },
             ),
           programs = () =>
             shows
@@ -1882,6 +1882,7 @@
             "値",
           );
           panels.at(-1).metric = "コア/世帯";
+          panels.at(-1).reference = a.ratio;
           add("局別の視聴率とシェア", main, "table", {columns:["放送局","世帯","コア","コア／世帯","世帯シェア","コアシェア","加重評価"]});
           add(
             "6局内の順位",
@@ -2337,7 +2338,7 @@
             add("典型的な一日 ｜ 時間ごとの観測平均", typical, "line", {
               metric: "平均",
               split: kinds.length === 2,
-              clockAxis: true,
+              clockAxis: true, indexed: kinds.length===1 && kinds[0]===2,
             });
             add(
               "時間帯比較 ｜ 共通条件との交差",
@@ -3940,6 +3941,7 @@
         let span=max-min || Math.max(Math.abs(max)*.1,.1), inc=nice(span*1.16/5), floor=metric==="平均順位"?1:0, ceiling=metric==="平均順位"?6:Infinity;
         let low=Math.max(floor,Math.floor((min-span*.08)/inc)*inc), high=Math.min(ceiling,Math.ceil((max+span*.08)/inc)*inc);
         if(high>low) return [low,high,inc];
+        if(metric==="平均順位") return [1,6,1];
       }
       let inc=nice((max||1)/5);return [0,inc*Math.max(1,Math.ceil(max/inc)),inc];
     }
@@ -4145,9 +4147,9 @@
           x1 = view.at(-1).x,
           visible = keys.filter((k) => !hidden.has(k));
         let X = (x) => (x1 === x0 ? (left + right) / 2 : left + ((right - left) * (x - x0)) / (x1 - x0));
-        function extent(keys) {
+        function extent(seriesKeys) {
           let min=Infinity,max=-Infinity;
-          for(const r of view)for(const k of keys)if(!hidden.has(k)&&valid(r[k])){min=Math.min(min,r[k]);max=Math.max(max,r[k]);}
+          for(const r of view)for(const k of seriesKeys)if(!hidden.has(k)&&valid(r[k])){min=Math.min(min,r[k]);max=Math.max(max,r[k]);}
           return axisRange(min,max,metric,axisMode,indexMetric,p.sensitivity?keys.length:6,fixedMin,fixedMax);
         }
         const commonAxis=extent(visible);
@@ -4231,7 +4233,7 @@
           let top = pad + panel * (h + pad),
             Y = (v) => top + h * (rank ? (v - low) / (high - low) : (high - v) / (high - low));
           if (split) label(12, top - 13, (panel ? "コア" : "世帯")+(independent?"（独立縮尺）":""), "start", true);
-          if(low>0 && !rank) label(right,top-13,"縦軸下限 "+fmt(low)+unit(displayMetric),"end");
+          if((low>0 && !rank)||axisMode==="fixed") label(right,top-13,"縦軸 "+fmt(low)+"～"+fmt(high)+unit(displayMetric),"end");
           for (let j = 0; j <= Math.floor((high - low) / inc + 1e-8); j++) {
             let v = low + j * inc;
             if (v > high + 1e-8) break;
@@ -4239,6 +4241,7 @@
             path("M" + left + " " + y + "H" + right, ink, 1, v === 0 ? 0.3 : 0.12);
             label(left - 9, y + 4, fmt(+v.toFixed(8)) + unit(displayMetric), "end");
           }
+          if (axisMode==="fixed" && Math.abs((high-low)/inc-Math.round((high-low)/inc))>1e-8) label(left-9,top+4,fmt(high)+unit(displayMetric),"end");
           if (indexMetric && low<=100 && high>=100) {
             path("M" + left + " " + Y(100) + "H" + right, "#b77715", 1.5);
             label(right, Y(100) - 6, "基準 100", "end", true);
@@ -4508,7 +4511,7 @@
             text(u + 8, v - 5, r.対象);
           });
         } else {
-          let max = rows.reduce((m, r) => Math.max(m, Math.abs(r.値 || 0)), indexMetric ? 100 : 0.001),
+          let max = rows.reduce((m, r) => Math.max(m, Math.abs(r.値 || 0)), Math.max(indexMetric ? 100 : 0.001, valid(p.reference)?p.reference:0)),
             div = p.diverge || rows.some((r) => r.値 < 0),
             origin = div ? 290 : 140,
             start = rows[0].開始,
@@ -4519,7 +4522,7 @@
             if (p.type === "bars") {
               let w = (Math.abs(r.値) / max) * (div ? 175 : 350);
               rect(origin - (r.値 < 0 ? w : 0), y, w, 19, color(r.対象), r.対象);
-              text(W - 8, y + 15, valueText(r.値, p.metric), "end");
+              text(W - 8, y + 15, valueText(r.値, displayMetric), "end");
               path("M" + origin + " " + (y - 6) + "v32", ink);
             }
             if (p.type === "stack") {
@@ -4550,6 +4553,11 @@
               }
             }
           });
+          if (valid(p.reference) && p.type==="bars") {
+            let x=origin+350*p.reference/max;
+            path("M"+x+" 30V"+(H-35),ink,'stroke-dasharray="4 3" opacity=".7"');
+            text(x,H-12,"6局 "+valueText(p.reference,displayMetric),"middle",11);
+          }
           if (indexMetric && p.type === "bars") {
             let x = origin + 35000 / max;
             path("M" + x + " 30V" + (H - 35), ink, 'opacity=".65"');
