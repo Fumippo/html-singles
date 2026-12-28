@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>TVAL Analytics Lab v2.0 ｜ 視聴率総合分析ラボ</title>
+  <title>TVAL Analytics Lab v2.1 ｜ 視聴率総合分析ラボ</title>
   <style>
     * {
       box-sizing: border-box;
@@ -304,9 +304,283 @@
         padding: 2px;
       }
     }
+    body {
+      --bg: #f3f6f9;
+      --accent: #006e66;
+    }
+    main,
+    footer {
+      width: min(94%, 1340px);
+    }
+    nav {
+      justify-content: center;
+      gap: 10px;
+    }
+    nav button {
+      padding: 10px 15px;
+    }
+    main {
+      margin-top: 15px;
+    }
+    #filter {
+      padding: 14px 18px;
+      gap: 12px;
+    }
+    #filter details {
+      width: auto;
+      border: 0;
+      padding: 0;
+    }
+    #filter details summary,
+    .toolbar summary {
+      list-style: none;
+      white-space: nowrap;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+    }
+    #filter summary:after,
+    .toolbar summary:after {
+      content: " ⌄";
+    }
+    #filter details[open] {
+      width: 100%;
+    }
+    #filter details[open] > div {
+      padding-top: 12px;
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    #filter .stations label {
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+    }
+    .eval {
+      border-top: 1px solid var(--line);
+      width: 100%;
+      padding-top: 12px;
+    }
+    .viewhead {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 14px 0;
+    }
+    .viewhead h1 {
+      margin: 0 auto 0 0;
+      font-size: 21px;
+    }
+    .viewhead small {
+      font-size: 13px;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    .hero div {
+      display: grid;
+      padding: 17px 22px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      gap: 2px;
+    }
+    .hero span {
+      font-weight: 600;
+    }
+    .hero b {
+      font-size: 32px;
+      letter-spacing: -0.8px;
+      color: var(--accent);
+    }
+    .hero div:first-child b {
+      color: #3475db;
+    }
+    .hero div:last-child b {
+      color: var(--ink);
+    }
+    article {
+      display: flow-root;
+      padding: 20px;
+    }
+    article h2 {
+      display: inline-block;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .hint {
+      font-size: 13px;
+      margin: 3px 0 10px;
+    }
+    .toolbar {
+      display: flex;
+      float: right;
+      gap: 5px;
+      align-items: center;
+    }
+    .toolbar details {
+      position: relative;
+      margin: 0;
+      padding: 0;
+      width: auto;
+      border: 0;
+    }
+    .toolbar details div {
+      position: absolute;
+      right: 0;
+      z-index: 2;
+      box-shadow: 0 6px 20px #172d501f;
+      padding: 6px;
+      display: flex;
+      gap: 4px;
+      background: var(--panel);
+    }
+    .toolbar button,
+    .toolbar summary,
+    .legend button,
+    .smallTable button {
+      padding: 5px 10px;
+      min-height: 34px;
+      font-size: 13px;
+    }
+    .legend,
+    .plot {
+      clear: both;
+    }
+    .legend {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+    }
+    .legend:empty {
+      padding: 0;
+    }
+    .legend .swatch {
+      border: 0;
+      color: var(--ink);
+    }
+    .swatch:before {
+      content: "";
+      display: inline-block;
+      width: 14px;
+      height: 4px;
+      background: var(--series);
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .swatch[aria-pressed="false"] {
+      opacity: 0.5;
+      text-decoration: line-through;
+    }
+    .cursorData:not(:empty) {
+      padding: 14px;
+      background: var(--bg);
+      border-radius: 8px;
+    }
+    .cursorData table {
+      background: var(--panel);
+    }
+    .smallTable {
+      float: right;
+    }
+    .smallTable input,
+    .smallTable span,
+    .smallTable button:not(:last-child) {
+      display: none;
+    }
+    .smallTable + .scroll {
+      clear: both;
+    }
+    .empty {
+      text-align: center;
+      padding: 60px 12px;
+    }
+    .plot svg {
+      min-width: 0;
+    }
+    :focus-visible {
+      outline: 3px solid #3089de;
+      outline-offset: 2px;
+    }
+    @media (max-width: 1120px) {
+      nav {
+        justify-content: start;
+        gap: 4px;
+      }
+      nav button {
+        padding: 8px;
+      }
+    }
+    @media (max-width: 800px) {
+      .hero div {
+        padding: 12px;
+      }
+      .hero b {
+        font-size: 24px;
+      }
+      article {
+        padding: 14px;
+      }
+      .hero {
+        gap: 6px;
+      }
+      input,
+      select {
+        min-width: 0;
+      }
+      #filter {
+        gap: 8px;
+      }
+    }
+    @media (max-width: 560px) {
+      .hero div {
+        padding: 9px 6px;
+      }
+      .hero b {
+        font-size: 20px;
+      }
+      .hero span {
+        font-size: 11px;
+      }
+      .hero small {
+        font-size: 10px;
+      }
+      .toolbar {
+        float: none;
+      }
+      .viewhead h1 {
+        font-size: 18px;
+      }
+      .plot svg {
+        min-width: 335px;
+      }
+      #filter {
+        padding: 10px;
+      }
+      #filter label {
+        max-width: 48%;
+      }
+    }
+    @media print {
+      .toolbar,
+      .legend button:not(.swatch) {
+        display: none;
+      }
+      .legend .swatch {
+        display: block;
+      }
+    }
   </style>
   <header>
-    <i></i><b>TVAL Analytics Lab</b><small>v2.0 検証版　視聴率総合分析ラボ</small><span style="flex: 1"></span
+    <i></i><b>TVAL Analytics Lab</b><small>v2.1　視聴率総合分析ラボ</small><span style="flex: 1"></span
     ><small id="count"></small><button id="theme">◐ 配色</button
     ><button class="primary" onclick="go(11)">＋ 取り込み</button>
   </header>
@@ -318,7 +592,7 @@
     <details>
       <summary>使い方・集計仕様と解釈</summary>
       <p>
-        データ管理で世帯・コアの取り込み先と期間を確認して追加。日時はJST、終了時刻は含まず、日付の終了日は含む。局名を絞っても競争指標は全6局。色証拠は公式実測や無誤差を意味しない。旧形式で状態不明の値は推定扱い。完全共通は12値がある分。欠損・分母ゼロは「—」。
+        データ管理で世帯・コアの取り込み先と期間を確認して追加。日時はJST、終了時刻は含まず、日付の終了日は含む。局名を絞っても競争指標は全6局。週は月曜始まり。コア／世帯比は両系列がそろう観測分の平均値の比。6局合計の比率は12値がそろう分だけを使用。欠損・分母ゼロは「—」。
       </p>
       <p>
         平均は観測分、日平均の均等平均、曜日×時分セル平均の均等平均から選択。分布・積算・順位と独自指数は有効分単位。標準偏差は母標準偏差、分位は
@@ -414,8 +688,8 @@
           coverage: 0,
           days: 1,
           w: 70,
-          H: "",
-          C: "",
+          H: "6",
+          C: "3",
           weeks: 8,
           min: 1,
           exclude: false,
@@ -920,6 +1194,34 @@
       function analyze(page, f) {
         let { start, end, week, a, z, q, w, H, C } = f;
         w /= 100;
+        if (page !== 11) q = 0;
+        if (
+          [0, 4, 5, 6, 10].includes(page) ||
+          ([1, 7].includes(page) &&
+            ["合計", "合計比", "コア/世帯", "ARI", "RCI", "CAI", "CE"].includes(f.metric))
+        )
+          f = { ...f, kind: 2 };
+        if (page === 6) f = { ...f, group: f.sensitivityGroup === 1 ? 1 : 0 };
+        if (
+          page === 4 &&
+          ![
+            "平均",
+            "シェア%",
+            "コア/世帯",
+            "ARI",
+            "RCI",
+            "CAI",
+            "CE",
+            "PI",
+            "VRI",
+            "P10",
+            "DMI",
+            "首位%",
+            "標準偏差",
+          ].includes(f.metric)
+        )
+          f = { ...f, metric: "平均" };
+
         let left = start ? time(start + " 00:00") : times.length ? times[0] - minute(times[0]) : 0,
           right = end
             ? time(end + " 00:00") + 1440
@@ -1180,7 +1482,7 @@
             PI分: pn,
             RCI分: pairs,
             CE分: cen,
-            "コア/世帯": div(c, h),
+            "コア/世帯": 100 * div(c, h),
             CA差pt: 100 * div(sc - sh, pairs),
             RCI10: quant(rc, 0.1),
             観測平均: avg,
@@ -1211,6 +1513,8 @@
             "上位2シェア%": 100 * div(two, sn),
             "上位3シェア%": 100 * div(three, sn),
             ...Object.fromEntries(dist.map((x, i) => [i + 1 + "位", x])),
+            シェア分: sn,
+            順位分: n,
             H平均: div(h, common),
             C平均: div(c, common),
             H配点: 600 * div(sh, pairs),
@@ -1244,23 +1548,8 @@
               title,
               ranked(rows, m).map((r) => ({ 対象: r.対象, 値: r[m] })),
               "bars",
-              { diverge },
+              { diverge, metric: m },
             ),
-          indices = [
-            "対象",
-            "ARI",
-            "RCI",
-            "CAI",
-            "CE",
-            "共通分",
-            "RCI分",
-            "CE分",
-            "RCI10",
-            "CA差pt",
-            "コア/世帯",
-            "H平均",
-            "C平均",
-          ],
           programs = () =>
             shows
               .filter(
@@ -1347,85 +1636,270 @@
             };
           }).filter((x) => x.共通セル);
         }
-        function series(ts, step, m, origin) {
-          if (+step && ts.length / +step > 60000) {
-            note("表示期間を絞ってください", [
-              "端末のメモリ保護のため、6万区間を超える時系列は集計間隔を広げるか日付を絞って表示してください。",
-            ]);
-            return;
+
+        // Six-station means use complete minutes for each audience independently.
+        // The ratio uses only the intersection, including valid zero observations.
+        function totals(ts) {
+          let sums = [0, 0],
+            counts = [0, 0],
+            paired = [0, 0],
+            common = 0,
+            groups = [new Map(), new Map()];
+          for (let t of ts) {
+            if (restricted && !stations.some((i) => at(i, t))) continue;
+            let h = market(t, 0),
+              c = market(t, 1);
+            if (valid(h) && valid(c)) {
+              paired[0] += h;
+              paired[1] += c;
+              common++;
+            }
+            for (let k of [0, 1]) {
+              let x = k ? c : h;
+              if (!valid(x)) continue;
+              sums[k] += x;
+              counts[k]++;
+              if (f.avg) {
+                let key = f.avg === 1 ? day(t) : cell(t),
+                  pair = groups[k].get(key) || [0, 0];
+                pair[0] += x;
+                pair[1]++;
+                groups[k].set(key, pair);
+              }
+            }
           }
-          let minuteStep = +step;
-          function bucket(t) {
-            let d = t - minute(t),
-              s = date(t),
-              mo = +s.slice(5, 7);
-            if (minuteStep) return d + Math.floor(minute(t) / minuteStep) * minuteStep;
+          return {
+            values: sums.map((v, k) =>
+              f.avg ? mean([...groups[k].values()].map(([x, n]) => x / n)) : div(v, counts[k]),
+            ),
+            counts,
+            common,
+            ratio: 100 * div(paired[1], paired[0]),
+          };
+        }
+        const sharedMetrics = ["ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"],
+          marketMetrics = ["合計", "合計比", "HHI", "Neff", "最大%", "上位2シェア%", "上位3シェア%"];
+        function series(ts, step, m, origin) {
+          let size = +step || 0,
+            rows = [],
+            prev,
+            shared = sharedMetrics.includes(m),
+            global = marketMetrics.includes(m);
+          function startOf(t) {
+            const d = t - minute(t);
+            if (size) return d + Math.floor(minute(t) / size) * size;
+            if (step === "日") return d;
             if (step === "週") return d - ((weekday(t) + 6) % 7) * 1440;
-            return time(
-              s.slice(0, 4) +
-                "-" +
-                String(step === "年" ? 1 : step === "四半期" ? Math.floor((mo - 1) / 3) * 3 + 1 : mo).padStart(
-                  2,
-                  "0",
-                ) +
-                "-01 00:00",
+            const dt = new Date((d + 540) * 60000),
+              mo = dt.getUTCMonth();
+            return (
+              Date.UTC(
+                dt.getUTCFullYear(),
+                step === "年" ? 0 : step === "四半期" ? 3 * Math.floor(mo / 3) : mo,
+                1,
+              ) /
+                60000 -
+              540
             );
           }
-          const width = (t) =>
-            minuteStep ||
-            (step === "週"
-              ? 10080
-              : Date.UTC(
-                  +date(t).slice(0, 4),
-                  +date(t).slice(5, 7) + (step === "年" ? 11 : step === "四半期" ? 2 : 0),
-                  1,
-                ) /
-                  60000 -
-                540 -
-                t);
-          let rows = [],
-            prev;
+          function next(t) {
+            if (size) return t + size;
+            if (step === "日") return t + 1440;
+            if (step === "週") return t + 10080;
+            let dt = new Date((t + 540) * 60000);
+            return (
+              Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + { 月: 1, 四半期: 3, 年: 12 }[step], 1) / 60000 -
+              540
+            );
+          }
           function flush(t, arr) {
-            let span = width(t),
-              row = { 時点: origin != null ? String(t - origin) : stamp(t), x: t, 切断: prev !== t },
+            let stop = next(t),
+              l = Math.max(t, left),
+              z = Math.min(stop, right),
               den = 0;
-            if (minuteStep) {
-              for (let u = t; u < t + span; u++) if (u >= left && u < right && allowed(u)) den++;
-            } else den = expect(Math.max(left, t), Math.min(right, t + span));
-            for (let k of kinds)
-              for (let i of stations) {
-                let a = subset(i, arr),
-                  id = short[i] + labels[k],
-                  r;
-                if (step === "1" && m === "平均") {
-                  let v = a.length ? val(t, i, k) : NaN;
-                  r = { 平均: v, 観測分: +valid(v), "推定%": valid(v) ? +estimate(t, i, k) * 100 : NaN };
-                } else r = score(a, i, k, short[i], den, q, m === "PI");
-                row[id] = r[m];
-                row["_" + id] = r["推定%"];
-                row["#" + id] = r.観測分;
-              }
-            row["#期待分"] = den;
-            rows.push(row);
-            prev = t + span;
+            if (size) {
+              for (let u = l; u < z; u++) if (allowed(u)) den++;
+            } else den = expect(l, z);
+            let r = {
+              時点: origin != null ? String(t - origin) : stamp(t),
+              x: t,
+              切断: prev !== t,
+              "#期待分": den,
+            };
+            function put(id, v, n) {
+              r[id] = v;
+              r["#" + id] = n;
+            }
+            if (["合計", "合計比", "コア/世帯"].includes(m)) {
+              let a = totals(arr);
+              if (m === "合計") {
+                for (let k of [0, 1]) put(labels[k], a.values[k], a.counts[k]);
+              } else put("6局合計", a.ratio, a.common);
+            }
+            if (!["合計", "合計比"].includes(m)) {
+              for (let k of shared ? [0] : kinds)
+                for (let i of global ? [0] : stations) {
+                  let list = global
+                    ? restricted
+                      ? arr.filter((t) => stations.some((j) => at(j, t)))
+                      : arr
+                    : subset(i, arr);
+                  let key = global ? labels[k] : short[i] + (shared ? "" : labels[k]);
+                  if (m === "平均" && size === 1) {
+                    let x = list.length ? val(t, i, k) : NaN;
+                    put(key, x, +valid(x));
+                    continue;
+                  }
+                  let s = score(list, i, k, short[i], den, q, m === "PI");
+                  let count = shared
+                    ? m === "CE"
+                      ? s.CE分
+                      : ["RCI", "CAI", "RCI10"].includes(m)
+                        ? s.RCI分
+                        : s.共通分
+                    : m === "PI"
+                      ? s.PI分
+                      : global || m === "シェア%"
+                        ? s.シェア分
+                        : ["平均順位", "DMI", "首位%"].includes(m)
+                          ? s.順位分
+                          : s.観測分;
+                  put(key, s[m], count);
+                }
+            }
+            rows.push(r);
+            prev = stop;
           }
           let t0,
             arr = [];
           for (let t of ts) {
-            let u = minuteStep ? t - (minute(t) % minuteStep) : bucket(t);
-            if (u !== t0 && arr.length) {
+            let u = startOf(t);
+            if (t0 !== u && arr.length) {
               flush(t0, arr);
               arr = [];
+            }
+            if (rows.length >= 60000) {
+              note("表示期間を絞ってください", [
+                "6万区間を超えます。集計間隔を広げるか期間を短くしてください。",
+              ]);
+              return;
             }
             t0 = u;
             arr.push(t);
           }
           if (arr.length) flush(t0, arr);
           add(
-            m + " ｜ " + (minuteStep ? step + "分" : step) + "　破線・白抜きは推定含有（自局）",
+            {
+              平均: "局別視聴率",
+              合計: "6局合計視聴率",
+              合計比: "6局合計のコア／世帯比",
+              "コア/世帯": "局別コア／世帯比",
+              "シェア%": "局別シェア",
+            }[m] || m,
             rows,
             "line",
+            { metric: m, step, origin, split: !global && !shared && kinds.length === 2 },
           );
+        }
+        function combined(rows, program = false) {
+          let g = group(rows, (r) => r.枠 || r.対象);
+          return [...g.values()].map((a) => {
+            let h = a.find((r) => r.系列 === "世帯"),
+              c = a.find((r) => r.系列 === "コア"),
+              x = a[0];
+            return {
+              ...(program
+                ? { 番組: x.対象, ...(x.局 ? { 局: x.局, 開始: x.開始 } : { 回数: x.回数 }) }
+                : { 放送局: x.対象 }),
+              世帯: h?.平均,
+              コア: c?.平均,
+              "コア／世帯": x["コア/世帯"],
+              世帯シェア: h?.["シェア%"],
+              コアシェア: c?.["シェア%"],
+              ARI: x.ARI,
+              ...(program
+                ? {
+                    放送分: x.期待分,
+                    世帯分: h?.観測分,
+                    コア分: c?.観測分,
+                    共通分: x.共通分,
+                    "世帯収録%": h?.["収録%"],
+                    "コア収録%": c?.["収録%"],
+                    RCI: x.RCI,
+                    CAI: x.CAI,
+                    CE: x.CE,
+                    世帯PI: h?.PI,
+                    コアPI: c?.PI,
+                  }
+                : {}),
+            };
+          });
+        }
+        function dashboard() {
+          let a = totals(base),
+            main = combined(summary);
+          add(
+            "6局の視聴状況",
+            [{ 世帯6局合計: a.values[0], コア6局合計: a.values[1], "合計コア／世帯比": a.ratio }],
+            "headline",
+            { counts: [...a.counts, a.common] },
+          );
+          let step = f.interval;
+          series(base, step, "合計");
+          series(base, step, "合計比");
+          for (let k of [0, 1])
+            bars(
+              labels[k] + "視聴率",
+              summary.filter((r) => r.系列 === labels[k]),
+              "平均",
+            );
+          bars(
+            "局別コア／世帯比",
+            main.map((r) => ({ 対象: r.放送局, 値: r["コア／世帯"] })),
+            "値",
+          );
+          panels.at(-1).metric = "コア/世帯";
+          add("局別の視聴率とシェア", main);
+          add(
+            "6局内の順位",
+            main.map((r) => {
+              let h = summary.find((x) => x.対象 === r.放送局 && x.系列 === "世帯"),
+                c = summary.find((x) => x.対象 === r.放送局 && x.系列 === "コア");
+              return {
+                放送局: r.放送局,
+                世帯平均順位: h?.平均順位,
+                コア平均順位: c?.平均順位,
+                "世帯首位%": h?.["首位%"],
+                "コア首位%": c?.["首位%"],
+              };
+            }),
+          );
+          let eps = combined(episodes(), true);
+          if (eps.length)
+            add(
+              "注目番組 ｜ 世帯平均上位",
+              ranked(eps, "世帯")
+                .slice(0, 3)
+                .map((r) => pick(r, ["番組", "局", "開始", "世帯", "コア", "世帯収録%", "コア収録%"])),
+            );
+          let lines = [];
+          for (let k of ["世帯", "コア"]) {
+            let top = ranked(main, k)[0];
+            if (top) lines.push(k + "平均は" + top.放送局 + "が選択局内で最高の" + fmt(top[k]) + "%。");
+          }
+          if (!a.common) lines.push("6局すべての世帯・コアがそろう時点がありません。");
+          else if (!valid(a.ratio)) lines.push("共通時点の世帯合計がゼロのため比率は算出できません。");
+          note("分析メモ", lines);
+          let best = ranked(main, "ARI")[0];
+          note("総合評価", [
+            best
+              ? "総合視聴力の上位は" +
+                best.放送局 +
+                "（" +
+                fmt(best.ARI) +
+                "）。世帯とコアの規模を固定基準に対して比較した独自指標です。"
+              : "世帯とコアの共通時点で視聴規模と競争力を比較します。",
+          ]);
         }
 
         if (page === 11) {
@@ -1532,20 +2006,21 @@
             "shows",
           );
           add(
-            "推定値の影響",
+            ["全有効データの評価", "全有効データと色証拠のみの比較", "全有効データと完全共通の比較"][q],
             stations.map((i) => {
               let a = score(subset(i), i, 0, "", expected, 0, false),
-                b = score(subset(i), i, 0, "", expected, 1, false);
+                b = q ? score(subset(i), i, 0, "", expected, q, false) : null;
+              if (!q) return { 局: short[i], 共通分: a.共通分, ARI: a.ARI, RCI: a.RCI, CE: a.CE };
               return {
                 局: short[i],
                 全共通分: a.共通分,
-                色共通分: b.共通分,
+                比較共通分: b.共通分,
                 全ARI: a.ARI,
-                色ARI: b.ARI,
+                比較ARI: b.ARI,
                 全RCI: a.RCI,
-                色RCI: b.RCI,
+                比較RCI: b.RCI,
                 全CE: a.CE,
-                色CE: b.CE,
+                比較CE: b.CE,
               };
             }),
           );
@@ -1563,7 +2038,8 @@
             "期間・充足率・観測日数・番組指定を確認してください。統合指数には固定基準が必要です。",
           ]);
         else {
-          if (page === 0 || page === 10) {
+          if (page === 0) dashboard();
+          if (page === 10) {
             let lines = [],
               compare = comparison(),
               eps = episodes();
@@ -1596,9 +2072,7 @@
                   r.日数 +
                   "日・" +
                   r.観測分 +
-                  "分、推定 " +
-                  fmt(r["推定%"]) +
-                  "%、収録 " +
+                  "分、収録 " +
                   fmt(r["収録%"]) +
                   "%。6局首位率 " +
                   fmt(r["首位%"]) +
@@ -1684,7 +2158,7 @@
                   "pt。",
               );
             lines.push(
-              "収録範囲・推定割合が異なる場合は比較に注意。6局合計はテレビ全体を表さず、同時変動から視聴者移動は判断できません。",
+              "収録範囲が異なる場合は比較に注意。6局合計はテレビ全体を表さず、同時変動から視聴者移動は判断できません。",
             );
             add(
               "概況",
@@ -1720,11 +2194,11 @@
                       "平均",
                     ).slice(0, 5),
                   )
-                  .map((r) => pick(r, ["対象", "局", "開始", "系列", "平均", "収録%", "ARI", "RCI", "CE"])),
+                  .map((r) => pick(r, ["対象", "局", "開始", "系列", "平均", "収録%"])),
               );
             if (compare.length) add("曜日×時分照合", compare);
           }
-          if ([0, 5, 10].includes(page)) {
+          if (page === 5) {
             for (let m of ["ARI", "RCI", "CAI", "CE"])
               bars(m + (m === "CE" ? " ｜ pt" : " ｜ 指数"), first, m, m === "CE");
             for (let [x, y] of [
@@ -1746,12 +2220,12 @@
             }
             add(
               "共通時点の独自指標",
-              first.map((r) => pick(r, indices)),
+              first.map((r) => pick(r, ["対象", "ARI", "RCI", "CAI", "CE", "RCI10", "コア/世帯"])),
             );
           }
-          if (page === 1 || page === 7 || page === 8) {
+          if (page === 1 || page === 7) {
             series(base, page === 1 ? f.interval : +f.interval ? "日" : f.interval, f.metric);
-            if (page === 1) {
+            if (page === 1 && f.metric === "平均") {
               if (base.length <= 30000 && new Set(base.map(day)).size <= 31) {
                 let dayRows = new Map();
                 for (let t of base) {
@@ -1837,24 +2311,15 @@
                 ),
               });
             }
-            add("典型的な一日 ｜ 時間ごとの観測平均", typical, "line");
+            add("典型的な一日 ｜ 時間ごとの観測平均", typical, "line", {
+              metric: "平均",
+              split: kinds.length === 2,
+              clockAxis: true,
+            });
             add(
               "時間帯比較 ｜ 共通条件との交差",
               seg.map((r) =>
-                pick(r, [
-                  "帯",
-                  "対象",
-                  "系列",
-                  "平均",
-                  "観測分",
-                  "日数",
-                  "収録%",
-                  "標準偏差",
-                  "平均順位",
-                  "ARI",
-                  "RCI",
-                  "CE",
-                ]),
+                pick(r, ["帯", "対象", "系列", "平均", "観測分", "日数", "収録%", "標準偏差", "平均順位"]),
               ),
             );
           }
@@ -1928,17 +2393,53 @@
                 list.map((p) => ({ 対象: p.title, 局: short[p.stationId], 開始: p.start, 終了: p.end })),
                 "timeline",
               );
-              for (let k of kinds)
+              for (let k of sharedMetrics.includes(f.metric) ? [0] : kinds) {
+                let list = ep.filter((r) => r.系列 === labels[k]);
                 bars(
-                  labels[k] + " ｜ " + f.metric + " 上位20",
-                  ranked(
-                    ep.filter((x) => x.系列 === labels[k]),
-                    f.metric,
-                  ).slice(0, 20),
+                  (sharedMetrics.includes(f.metric) ? "" : labels[k] + " ｜ ") + f.metric + " 上位20",
+                  ranked(list, f.metric).slice(0, 20),
                   f.metric,
-                  true,
+                  ["CE", "DMI"].includes(f.metric),
                 );
-              add("番組別集計 ｜ 期待分＝放送分。収録100%未満は部分集計", ep);
+              }
+              add("番組別成績 ｜ 収録100%未満は部分集計", combined(ep, true), "table", {
+                columns: [
+                  "番組",
+                  "局",
+                  "開始",
+                  "回数",
+                  "世帯",
+                  "コア",
+                  "コア／世帯",
+                  "放送分",
+                  "世帯収録%",
+                  "コア収録%",
+                ],
+              });
+              add("番組別の独自評価", combined(ep, true), "table", {
+                fold: true,
+                columns: ["番組", "局", "開始", "ARI", "RCI", "CAI", "CE", "世帯PI", "コアPI"],
+              });
+              add(
+                "番組別の分布と順位",
+                ep.map((r) =>
+                  pick(r, [
+                    "対象",
+                    "局",
+                    "系列",
+                    "最低",
+                    "最高",
+                    "P10",
+                    "標準偏差",
+                    "VRI",
+                    "平均順位",
+                    "DMI",
+                    "観測分",
+                  ]),
+                ),
+                "table",
+                { fold: true },
+              );
               let p = list.find((p) => p.programId === f.focus) || list[0],
                 i = p.stationId;
               add(
@@ -2028,15 +2529,22 @@
                     d === 0 && e === 0 ? "同点" : d >= 0 && e >= 0 ? "A" : d <= 0 && e <= 0 ? "B" : "逆転あり",
                 });
               }
-            let grid = Array.from({ length: 101 }, (_, i) => ({
-              時点: String(i),
-              x: i,
-              ...Object.fromEntries(
-                a.map((r) => [
-                  r.対象,
-                  1 + a.filter((b) => calc(b, i / 100, H, C) > calc(r, i / 100, H, C)).length,
-                ]),
-              ),
+            // Keep analytic crossings as x coordinates; right-hand ranks define each plateau.
+            let cuts = [...new Set([0, 100, ...pairs.map((p) => p["同点比重%"]).filter(valid)])].sort(
+              (a, b) => a - b,
+            );
+            let keys = a.map((r, i) => (f.group ? i + 1 + " " + r.対象 : r.対象));
+            function ranksAt(x) {
+              let scores = a.map((r) => calc(r, x / 100, H, C));
+              return Object.fromEntries(
+                scores.map((s, i) => [keys[i], 1 + scores.filter((t) => t > s + 1e-10).length]),
+              );
+            }
+            let grid = cuts.map((x, i) => ({
+              時点: fmt(x) + "%",
+              x,
+              ...ranksAt(x),
+              _after: ranksAt((x + (cuts[i + 1] ?? x)) / 2),
             }));
             add(
               axis + " 現在の比重での順位",
@@ -2044,9 +2552,9 @@
                 a.map((r) => ({ 対象: r.対象, 指数: calc(r, w, H, C) })),
                 "指数",
               ).map((r) => ({ 対象: r.対象, 値: r.指数 })),
-              "bars",
+              "bars", { metric: axis },
             );
-            add(axis + " 順位 ｜ 横軸 コア比重 %", grid, "line");
+            add(axis + "の順位とコア比重", grid, "line", { metric: "順位", sensitivity: true, keys });
             add("解析的な同点比重・Pareto優位（番組は先頭50枠）", pairs);
             add(
               "基準設定別の指数",
@@ -2059,7 +2567,7 @@
               })),
             );
           }
-          if ([7, 8].includes(page)) {
+          if (page === 8) {
             let a = comparison();
             add("共通曜日×時分を均等化 ｜ 比較未指定時は直前同日数", a);
             if (!a.length)
@@ -2077,22 +2585,30 @@
                   true,
                 );
             if (kinds.includes(0) && kinds.includes(1)) {
-              let pairs = stations.map((i) => {
+              let pairs = (restricted ? stations : stations.slice(0, 1)).map((i) => {
                 let ts = subset(i).filter((t) => market(t, 0) > 0 && market(t, 1) > 0),
                   a = score(ts, i, 0, "", expected, q, false),
                   b = score(ts, i, 1, "", expected, q, false);
-                return { 対象: short[i], 共通分: ts.length, 世帯HHI: a.HHI, コアHHI: b.HHI, 差: b.HHI - a.HHI };
+                return {
+                  対象: restricted ? short[i] : "6局",
+                  共通分: ts.length,
+                  世帯HHI: a.HHI,
+                  コアHHI: b.HHI,
+                  差: b.HHI - a.HHI,
+                };
               });
               add("同時点の集中度差", pairs);
             }
             add(
               "6局集中度",
-              summary.map((r) =>
+              (restricted
+                ? summary
+                : summary.filter((r, i, a) => a.findIndex((x) => x.系列 === r.系列) === i)
+              ).map((r) =>
                 pick(r, [
-                  "対象",
+                  ...(restricted ? ["対象"] : []),
                   "系列",
                   "合計",
-                  "シェア%",
                   "HHI",
                   "Neff",
                   "最大%",
@@ -2102,7 +2618,6 @@
               ),
             );
           }
-
           if (page === 9) {
             for (let k of kinds)
               add(
@@ -2296,16 +2811,46 @@
                   });
                 }
               }
-            add("時差 " + f.lag + " 分（相手側）・" + f.step + "分変化", pairs);
+            add("時差 " + f.lag + " 分（相手側）・" + f.step + "分変化 ｜ 相関 −1 ～ +1", pairs, "correlation");
             add("変化点候補 ｜ 隣接1分の絶対差 ≥ " + f.threshold + "、各上位50", jumps);
             add("外れ値候補 ｜ 四分位範囲の1.5倍を超える裾・各先頭50分", outliers);
             add("連続変化", runs);
             add("順位遷移（分）", moves);
             add("度数と累積分布", hist);
           }
-          add("詳細集計 ｜ 平均は選択方式、分布・指数は分単位", summary);
+          if (page === 9)
+            add(
+              "分布の詳細",
+              summary.map((r) =>
+                pick(r, [
+                  "対象",
+                  "系列",
+                  "観測分",
+                  "平均",
+                  "中央値",
+                  "最低",
+                  "最高",
+                  "P10",
+                  "P25",
+                  "P75",
+                  "P90",
+                  "IQR",
+                  "分散",
+                  "標準偏差",
+                  "CV",
+                ]),
+              ),
+            );
+          if (page === 3)
+            add(
+              "順位と競争力",
+              summary.map((r) =>
+                pick(r, ["対象", "系列", "平均順位", "首位%", "按分%", "上位2%", "最下位%", "連続首位", "DMI"]),
+              ),
+            );
+          if (page === 10) add("局別の視聴率とシェア", combined(summary));
         }
-        return { panels, period, expected };
+        return { panels, period, expected, summary: page === 9 || page === 10 ? summary : undefined };
       }
       function validateShow(p) {
         check(
@@ -2576,7 +3121,12 @@
           if (op === "preset" || JSON.stringify(state.settings) !== JSON.stringify(f))
             await save({ ...state, settings: f, presets }, false);
         }
-        let config = state.settings;
+        let config = { ...state.settings, H: state.settings.H || "6", C: state.settings.C || "3" };
+        if (!config.uiVersion) {
+          config.q = 0;
+          config.uiVersion = 21;
+        }
+
         return {
           message,
           n: times.length,
@@ -2607,7 +3157,7 @@
           " ",
         ),
       metrics =
-        "平均 合計 シェア% コア/世帯 ARI RCI CAI CE PI VRI 標準偏差 P10 DMI 平均順位 首位% HHI Neff 最大% 上位2シェア% 上位3シェア%".split(
+        "平均 合計 合計比 コア/世帯 シェア% ARI RCI CAI CE PI VRI 標準偏差 P10 DMI 平均順位 首位% HHI Neff 最大% 上位2シェア% 上位3シェア%".split(
           " ",
         ),
       colors = ["#4788eb", "#e68a22", "#069f86", "#e85470", "#9366da", "#909b28"],
@@ -2724,6 +3274,7 @@
     }
     function go(n) {
       if (waiting) return;
+      if (n === 11) management = 0;
       page = n;
       send("render", {}, (d) => {
         display(d);
@@ -2737,7 +3288,12 @@
         let e = $("f_" + k);
         if (e) f[k] = e.type === "checkbox" ? e.checked : typeof defaults[k] === "number" ? +e.value : e.value;
       }
-      f.stations = ids.filter((i) => $("st" + i).checked);
+      if ($("sensitivityGroup")) f.sensitivityGroup = +get("sensitivityGroup");
+      if ($("st0")) f.stations = ids.filter((i) => $("st" + i).checked);
+      if ((page === 5 || page === 6) && (!(+f.H > 0) || !(+f.C > 0))) {
+        $("msg").textContent = "固定基準は0より大きい値を指定してください";
+        return;
+      }
       if (!f.stations.length) {
         $("msg").textContent = "1局以上選択してください";
         return;
@@ -2748,94 +3304,232 @@
       }
       send("render", { f });
     }
+    const captions = {
+      ARI: "総合視聴力",
+      RCI: "同時間帯競争力",
+      CAI: "コア特化度",
+      CE: "コア超過獲得量",
+      PI: "通常編成比",
+      VRI: "積算視聴率",
+      P10: "下位10%水準",
+      DMI: "最強競合との差",
+      WRI: "首位獲得率",
+      HHI: "視聴率集中度",
+      Neff: "実効競争局数",
+      RCI10: "下位10%の競争力",
+      "コア/世帯": "コア／世帯比",
+      "首位%": "首位獲得率",
+      H平均: "世帯平均",
+      C平均: "コア平均",
+    };
+    const descriptions = {
+      ARI: "世帯とコアの視聴規模を固定基準と比較します。100が設定基準です。",
+      RCI: "同じ時間の裏番組に対する強さです。100が6局均等の水準です。",
+      CAI: "世帯シェアに比べたコアシェアの強さです。100で均衡します。",
+      CE: "世帯視聴率から見込まれるコア視聴率との差をポイントで示します。",
+      PI: "過去の同曜日・同時刻との比較です。120なら通常より20%高い水準です。",
+      VRI: "毎分の視聴率を合計した値です。長い番組ほど大きくなります。",
+      P10: "観測分の下位10%に当たる水準です。",
+      DMI: "その分で最も高い他局との視聴率差です。",
+      "首位%": "同率を含め、6局で首位になった時間の割合です。",
+      HHI: "シェアが一部の局に集中するほど1に近づきます。",
+      Neff: "同じ集中度になる均等な競争局数です。",
+      RCI10: "競争力の下位10%に当たる水準です。",
+      "コア/世帯": "両方の値がある分だけで、コア平均を世帯平均で割ります。年齢構成比ではありません。",
+      合計比: "全12値がそろった分のコア合計平均を世帯合計平均で割ります。",
+    };
+    const human = (s) =>
+        String(s).replace(
+          /RCI10|RCI|ARI|CAI|CE|PI|VRI|P10|DMI|WRI|HHI|Neff|コア\/世帯|首位%|H平均|C平均/g,
+          (x) => captions[x],
+        ),
+      hint = (k) => (descriptions[k] ? '<p class="hint">' + esc(descriptions[k]) + "</p>" : ""),
+      metricLabel = (k) =>
+        ({
+          平均: "局別視聴率",
+          合計: "6局合計視聴率",
+          合計比: "6局合計のコア／世帯比",
+          "シェア%": "局別シェア",
+          平均順位: "局別順位",
+        })[k] || human(k),
+      unit = (k) =>
+        ["平均", "合計", "合計比", "コア/世帯", "P10", "標準偏差"].includes(k) || k?.endsWith("%")
+          ? "%"
+          : ["CE", "DMI"].includes(k)
+            ? "pt"
+            : k === "VRI"
+              ? "pt・分"
+              : ["順位", "平均順位"].includes(k)
+                ? "位"
+                : "",
+      valueText = (x, k) => (valid(x) ? fmt(+x.toFixed(k === "HHI" ? 3 : 2)) + unit(k) : "—"),
+      cellText = (k, x) =>
+        typeof x === "string"
+          ? k === "系列"
+            ? human(x)
+            : x
+          : valid(x)
+            ? fmt(x) +
+              ([
+                "合計",
+                "世帯",
+                "コア",
+                "コア／世帯",
+                "世帯シェア",
+                "コアシェア",
+                "平均",
+                "最低",
+                "最高",
+                "中央値",
+                "P10",
+                "コア/世帯",
+              ].includes(k) || k.endsWith("%")
+                ? "%"
+                : k.endsWith("順位")
+                  ? "位"
+                  : "")
+            : "—";
+    const groupsUI = [
+      ["総合分析", 0, 10],
+      ["視聴率推移", 1],
+      ["時間帯・放送局", 2, 3],
+      ["番組分析", 4],
+      ["総合評価", 5, 6],
+      ["長期・市場分析", 7, 8],
+      ["詳細統計", 9],
+      ["データ管理", 11],
+    ];
+    let management = 0;
     function filters() {
-      let I = (k, l, t, a) => input("f_" + k, l, F[k], t, a),
+      const I = (k, l, t, a) => input("f_" + k, l, F[k], t, a),
         S = (k, l, o) => select("f_" + k, l, o, F[k], typeof F[k] === "number");
       opened = $("advanced")?.open ?? opened;
-      $("filter").innerHTML =
-        I("start", "開始日", "date") +
-        I("end", "終了日", "date") +
+      let chartPage = [0, 1, 7].includes(page),
+        evaluator = [5, 6].includes(page),
+        main = $("filter");
+      main.hidden = page === 11 && management === 0;
+      let extra =
         S("week", "曜日", ["全曜日", "平日", "土日", ...wd]) +
-        S("band", "時間帯", bands) +
         I("a", "任意開始", "time") +
         I("z", "任意終了", "time") +
-        S("kind", "系列", ["世帯", "コア", "双方", "統合指数"]) +
-        S("q", "品質", ["全データ", "色証拠のみ", "完全共通"]) +
-        btn("条件リセット", "resetFilters()") +
-        '<details id="advanced" ' +
-        (opened ? "open" : "") +
-        '><summary>局・番組・集計方法・比較期間</summary><div class="row">' +
+        I("title", "番組・シリーズ") +
+        I("genre", "ジャンル") +
+        I("type", "区分") +
+        S("avg", "視聴率の平均", ["観測分平均", "日別均等", "曜日×時分均等"]) +
+        I("coverage", "最低収録%", "number", "min=0 max=100") +
+        I("days", "最低日数", "number", "min=1") +
+        ([8, 9, 10].includes(page) ? I("prior", "比較開始", "date") + I("until", "比較終了", "date") : "") +
+        btn("条件リセット", "resetFilters()");
+      let periods = ["日", "週", "月", "四半期", "年"];
+      let metricOptions =
+        page === 4
+          ? [
+              "平均",
+              "シェア%",
+              "コア/世帯",
+              "ARI",
+              "RCI",
+              "CAI",
+              "CE",
+              "PI",
+              "VRI",
+              "P10",
+              "DMI",
+              "首位%",
+              "標準偏差",
+            ]
+          : metrics;
+      let body = I("start", "開始日", "date") + I("end", "終了日", "date") + S("band", "時間帯", bands);
+      if (chartPage)
+        body += select(
+          "f_interval",
+          "集計間隔",
+          page === 7 ? periods : ["1", "5", "10", "15", "30", "60", ...periods],
+          page === 7 && +F.interval ? "日" : F.interval,
+          false,
+        );
+      if ([1, 4, 7].includes(page)) body += S("metric", page === 4 ? "ランキング" : "表示項目", metricOptions);
+      if (
+        [2, 3, 8, 9].includes(page) ||
+        ([1, 7].includes(page) &&
+          !["合計", "合計比", "コア/世帯", "ARI", "RCI", "CAI", "CE"].includes(F.metric))
+      )
+        body += S("kind", "視聴者区分", ["世帯", "コア", "双方", "統合指数"]);
+      body +=
+        '<details class="stations"><summary>表示局　' +
+        (F.stations.length === 6 ? "全6局" : F.stations.length + "局") +
+        "</summary><div>" +
         ids
           .map(
             (i) =>
-              '<label style="color:' +
-              colors[i] +
-              '">' +
-              short[i] +
-              '<input type=checkbox id="st' +
+              '<label><input type="checkbox" id="st' +
               i +
               '" ' +
               (F.stations.includes(i) ? "checked" : "") +
-              "></label>",
+              ">" +
+              short[i] +
+              "</label>",
           )
           .join("") +
-        I("title", "番組・シリーズを含む") +
-        I("genre", "ジャンル一致") +
-        I("type", "区分一致") +
-        S("avg", "平均", ["観測分平均", "日別均等", "曜日×時分均等"]) +
-        I("coverage", "最低収録%", "number", "min=0 max=100") +
-        I("days", "最低日数", "number", "min=1") +
-        I("prior", "比較開始", "date") +
-        I("until", "比較終了", "date") +
-        "</div></details>" +
-        '<div class="row">' +
-        I(
-          "w",
-          "コア比重 " + F.w + "%",
-          "range",
-          "min=0 max=100 oninput=\"this.parentNode.firstChild.data='コア比重 '+this.value+'%'\"",
-        ) +
-        I("H", "固定 H0 %", "number", "min=0 step=0.1") +
-        I("C", "固定 C0 %", "number", "min=0 step=0.1") +
-        select("f_weeks", "PI 過去週", [4, 8, 13, 26], F.weeks, false) +
-        I("min", "PI 最低日", "number", "min=1") +
-        I("exclude", "特番を基準外", "checkbox", F.exclude ? "checked" : "") +
-        ([1, 4, 7, 8].includes(page) ? S("metric", "表示指標", metrics) : "") +
-        ([1, 7, 8].includes(page)
-          ? select(
-              "f_interval",
-              "集計間隔",
-              page === 1
-                ? ["1", "5", "10", "15", "30", "60", "日", "週", "月", "四半期", "年"]
-                : ["日", "週", "月", "四半期", "年"],
-              F.interval,
-              false,
-            )
+        "</div></details>";
+      if (page === 4)
+        body +=
+          S("group", "集計単位", ["番組枠", "シリーズ", "ジャンル", "区分"]) +
+          select(
+            "showFocus",
+            "境界分析",
+            ["先頭の該当枠", ...result.shows.map((p) => stamp(p.start) + " " + p.title)],
+            result.shows.findIndex((p) => p.programId === F.focus) + 1,
+          );
+      if (page === 6)
+        body +=
+          S("axis", "評価方法", ["ARI", "RCI"]) +
+          select("sensitivityGroup", "比較", ["放送局", "番組"], F.sensitivityGroup || 0);
+      if (page === 9)
+        body +=
+          I("lag", "相手の時差（分）", "number", "min=-30 max=30") +
+          select("f_step", "変化幅（分）", [1, 5, 15], F.step, false) +
+          I("threshold", "急変閾値", "number", "step=0.1 min=0");
+      if (page === 11) body += S("q", "診断の比較対象", ["全有効データ", "色証拠のみ", "完全共通"]);
+      body +=
+        '<details id="advanced" ' +
+        (opened ? "open" : "") +
+        "><summary>詳細条件" +
+        (F.week || F.avg || F.coverage || F.days > 1 || F.title || F.genre || F.type || F.prior || F.until
+          ? " ・指定あり"
           : "") +
-        (page === 4
-          ? S("group", "単位", ["番組枠", "シリーズ", "ジャンル", "区分"]) +
-            select(
-              "showFocus",
-              "境界分析",
-              ["先頭の該当枠", ...result.shows.map((p) => stamp(p.start) + " " + p.title)],
-              result.shows.findIndex((p) => p.programId === F.focus) + 1,
-            )
-          : "") +
-        (page === 6 ? S("axis", "感度", ["ARI", "RCI"]) + S("group", "比較", ["局", "番組"]) : "") +
-        (page === 9
-          ? I("lag", "時差 分", "number", "min=-30 max=30") +
-            select("f_step", "変化幅", [1, 5, 15], F.step, false) +
-            I("threshold", "急変閾値", "number", "step=0.1 min=0")
-          : "") +
-        "</div>" +
-        ([5, 6, 11].includes(page)
-          ? btn("基準と比重を保存", "preset()") +
-            select("preset", "保存済み基準", [
-              "選択…",
-              ...result.presets.map((p) => p.name + " " + p.at + " v2 " + p.H + "/" + p.C + " " + p.w + "%"),
-            ])
-          : "");
-      $("filter").onchange = (e) => {
+        '</summary><div class="row">' +
+        extra +
+        "</div></details>";
+      if (evaluator)
+        body +=
+          '<div class="eval row">' +
+          input("house", "世帯比重 %", 100 - F.w, "number", "min=0 max=100") +
+          I("w", "コア比重 %", "number", "min=0 max=100") +
+          I("H", "世帯基準 %", "number", "min=0.01 step=0.1") +
+          I("C", "コア基準 %", "number", "min=0.01 step=0.1") +
+          btn("設定を保存", "preset()") +
+          btn("初期値に戻す", 'send("render",{f:{...F,H:"6",C:"3",w:70}})') +
+          select("preset", "保存済み設定", [
+            "選択…",
+            ...result.presets.map((p) => p.name + " " + p.at + " " + p.H + "/" + p.C + " " + p.w + "%"),
+          ]) +
+          (page === 5
+            ? select("f_weeks", "比較週数", [4, 8, 13, 26], F.weeks, false) +
+              I("min", "最低日数", "number", "min=1") +
+              I("exclude", "特番を除外", "checkbox", F.exclude ? "checked" : "")
+            : "") +
+          "</div><small>非公式の独自評価です。初期の比重と基準は暫定値です。広告収益に基づく比重ではありません。</small>";
+      main.innerHTML = body;
+      for (let id of ["f_metric", "f_axis", "f_interval"])
+        if ($(id))
+          for (let o of $(id).options)
+            o.textContent =
+              id === "f_interval" ? (+o.value ? o.value + "分" : o.value + "別") : metricLabel(o.value);
+      main.onchange = (e) => {
+        if (e.target.id === "house") $("f_w").value = 100 - Number(get("house"));
+        if (e.target.id === "f_w") $("house").value = 100 - Number(get("f_w"));
+
         if (e.target.id === "preset") {
           let p = result.presets[+get("preset") - 1];
           if (!p) return;
@@ -2859,70 +3553,111 @@
       return $(id).selectedOptions[0]?.textContent || "";
     }
     function display(d) {
+      resizePlots.disconnect();
       result = d;
       F = d.config;
       document.body.classList.toggle("dark", F.dark);
       $("count").textContent = d.n.toLocaleString() + " 時点　JST";
-      $("tabs").innerHTML = pages
+      let current = groupsUI.find((g) => g.includes(page));
+      $("tabs").innerHTML = groupsUI
         .map(
-          (x, i) =>
-            '<button class="' + (page === i ? "on" : "") + '" onclick="go(' + i + ')">' + x + "</button>",
+          (g) =>
+            '<button class="' +
+            (g === current ? "on" : "") +
+            '" onclick="go(' +
+            g[1] +
+            ')">' +
+            g[0] +
+            "</button>",
         )
         .join("");
       $("tabs").querySelector(".on").scrollIntoView({ block: "nearest", inline: "nearest" });
       filters();
       $("msg").textContent = d.message || "";
+      let sub =
+        page === 11
+          ? ["ファイル・番組表", "品質診断"]
+              .map((label, i) => btn(label, "management=" + i + ";display(result)", i === management))
+              .join("")
+          : current.length > 2
+            ? current
+                .slice(1)
+                .map((i) => btn(pages[i], "go(" + i + ")", page === i))
+                .join("")
+            : "";
       $("view").innerHTML =
-        "<h1>" +
-        pages[page] +
-        '　<small style="font-size:13px">' +
+        '<div class="viewhead"><h1>' +
+        current[0] +
+        "</h1>" +
+        sub +
+        "<small>" +
         esc(d.period) +
         "　" +
-        bands[F.band] +
-        " ・ " +
+        esc(bands[F.band]) +
+        "　" +
         fmt(d.expected) +
-        " 期待分</small></h1>" +
-        (+F.H > 0 && +F.C > 0
-          ? ""
-          : "<p>ARIを使うには固定基準 H0・C0 を入力してください。初期比重70%は暫定です。</p>") +
-        (page === 11
-          ? manage()
-          : !d.n
-            ? "<article><h2>世帯とコアを同じ時刻で比較</h2><p>まずCSV・ZIP・旧版JSONを追加してください。片方の系列だけでも平均・順位・市場の分析ができます。ファイルは端末内で処理します。</p>" +
-              btn("データ管理を開く", "go(11)", true) +
-              "</article>"
-            : page === 10
-              ? "<section>" +
-                btn("HTML保存", "report()") +
-                btn("印刷 / PDF", "print()") +
-                btn("分析条件付きJSON", `download('analysis.json',JSON.stringify(result),'application/json')`) +
-                btn("集計CSV", 'exportRows(result.panels.at(-1).rows,"summary")') +
-                "</section>"
-              : "");
-      if (page === 10) {
-        let p = document.createElement("p");
-        p.textContent =
-          "JST ｜ " +
-          getLabel("f_week") +
-          " ｜ " +
-          getLabel("f_kind") +
-          " ｜ " +
-          getLabel("f_avg") +
-          " ｜ " +
-          getLabel("f_q") +
-          " ｜ コア " +
-          F.w +
-          "% ｜ H0 " +
-          (F.H || "未設定") +
-          " / C0 " +
-          (F.C || "未設定");
-        $("view").append(p);
+        " 対象分</small></div>";
+      if (page === 11) {
+        if (management === 0) $("view").innerHTML += manage();
+        else
+          $("view").innerHTML +=
+            "<article>経路推定は画像解析上の補助情報です。旧形式で状態不明の値は推定扱いです。完全共通は12値がある分です。色証拠も誤差ゼロを保証しません。通常画面はすべての有効値を使います。「診断の比較対象」を選ぶと、全有効データとの指数差を確認できます。</article>";
+      } else if (!d.n) {
+        $("view").innerHTML +=
+          '<article class="empty"><h2>6局の世帯・コア視聴率を比較</h2><p>CSV・ZIP・バックアップを読み込んでください。片方の視聴率だけでも分析できます。</p>' +
+          btn("データを取り込む", "go(11)", true) +
+          "</article>";
+        return;
       }
+      if (page === 10)
+        $("view").innerHTML +=
+          "<section>" +
+          btn("HTML保存", "report()") +
+          btn("印刷 / PDF", "print()") +
+          btn("条件付きJSON", 'download("analysis.json",JSON.stringify(result),"application/json")') +
+          btn("全項目CSV", 'exportRows(result.summary,"summary")') +
+          "</section><p>" +
+          esc(d.period) +
+          "　世帯 " +
+          (100 - F.w) +
+          "% ／ コア " +
+          F.w +
+          "%　固定基準 " +
+          esc(F.H) +
+          "% ／ " +
+          esc(F.C) +
+          "%</p>";
+      if (page === 9) $("view").innerHTML += btn("全項目をCSV保存", 'exportRows(result.summary,"summary")');
+      if ([5, 6].includes(page))
+        $("view").innerHTML +=
+          "<details><summary>各指標の読み方</summary>" +
+          Object.entries(descriptions)
+            .map(([k, v]) => "<p><b>" + esc(human(k)) + "</b>　" + esc(v) + "</p>")
+            .join("") +
+          "</details>";
+      if (page === 2)
+        d = {
+          ...d,
+          panels: [...d.panels.filter((p) => p.type !== "heat"), ...d.panels.filter((p) => p.type === "heat")],
+        };
+      if (page === 11)
+        d = {
+          ...d,
+          panels: d.panels.filter((p) => ["history", "shows", "conflict"].includes(p.type) === !management),
+        };
+
       let grid;
       for (let [i, p] of d.panels.entries()) {
         let a = document.createElement("article");
-        a.innerHTML = "<h2>" + esc(p.title) + "</h2>";
-        if (["bars", "scatter", "stack"].includes(p.type)) {
+        a.innerHTML = "<h2>" + esc(human(p.title)) + "</h2>" + hint(p.metric);
+        if (p.fold || (p.title.includes("同時刻") && page === 1) || (p.type === "heat" && page === 2)) {
+          let det = document.createElement("details");
+          det.innerHTML = "<summary>" + esc(human(p.title)) + "</summary>";
+          a.innerHTML = "";
+          det.append(a);
+          $("view").append(det);
+          grid = null;
+        } else if (["bars", "scatter", "stack"].includes(p.type)) {
           if (!grid) {
             grid = document.createElement("div");
             grid.className = "grid";
@@ -2937,6 +3672,10 @@
           a.innerHTML += "<p>対象データなし</p>";
           continue;
         }
+        if (p.type === "headline") {
+          headline(a, p);
+          continue;
+        }
         if (p.type === "kpi")
           a.innerHTML +=
             '<div class="grid kpi">' +
@@ -2944,10 +3683,12 @@
               .map(([k, v]) => "<div>" + esc(k) + "<b>" + esc(fmt(v)) + "</b></div>")
               .join("") +
             "</div>";
-        else if (p.type === "note") a.innerHTML += p.rows.map((x) => "<p>" + esc(x) + "</p>").join("");
+        else if (p.type === "note") a.innerHTML += p.rows.map((x) => "<p>" + esc(human(x)) + "</p>").join("");
         else if (["box", "water", "bars", "scatter", "line", "stack", "timeline"].includes(p.type))
           chart(a, p, i);
         else table(a, p, i);
+        if (page === 0 && p.title === "総合評価")
+          a.insertAdjacentHTML("beforeend", btn("総合評価を開く", "go(5)"));
       }
       if (page === 11)
         navigator.storage?.estimate?.().then((x) => {
@@ -2957,7 +3698,7 @@
         });
     }
     function table(a, p, i) {
-      let keys = Object.keys(p.rows[0]).filter((x) => x !== "_id"),
+      let keys = (p.columns || Object.keys(p.rows[0])).filter((x) => x !== "_id" && x in p.rows[0]),
         rows = p.rows.slice(),
         pageNo = 0,
         sort = "",
@@ -2967,6 +3708,9 @@
       let [prev, next, csv] = a.querySelectorAll("button"),
         field = a.querySelector("input"),
         area = a.lastChild;
+      if (rows.length <= 10) {
+        a.querySelector(".row").classList.add("smallTable");
+      }
       prev.onclick = () => {
         pageNo--;
         draw();
@@ -2990,7 +3734,10 @@
         area.innerHTML =
           "<table><thead><tr>" +
           keys
-            .map((k) => "<th tabindex=0>" + esc(k) + (k === sort ? (dir === 1 ? " ↑" : " ↓") : "") + "</th>")
+            .map(
+              (k) =>
+                "<th tabindex=0>" + esc(human(k)) + (k === sort ? (dir === 1 ? " ↑" : " ↓") : "") + "</th>",
+            )
             .join("") +
           "</tr></thead><tbody>" +
           list
@@ -3001,11 +3748,19 @@
                   .map(
                     (k) =>
                       "<td " +
-                      (p.type === "heat" && valid(r[k])
-                        ? 'style="background:rgba(0,165,144,' + Math.min(0.7, r[k] / (r.局 ? 140 : 20)) + ')"'
-                        : "") +
+                      (p.type === "correlation" &&
+                      ["Pearson", "Spearman", "変化相関"].includes(k) &&
+                      valid(r[k])
+                        ? 'style="background:rgba(' +
+                          (r[k] < 0 ? "224,96,75" : "0,163,147") +
+                          "," +
+                          Math.min(1, Math.abs(r[k])) * 0.55 +
+                          ')"'
+                        : p.type === "heat" && valid(r[k])
+                          ? 'style="background:rgba(0,165,144,' + Math.min(0.7, r[k] / (r.局 ? 140 : 20)) + ')"'
+                          : "") +
                       ">" +
-                      esc(fmt(r[k])) +
+                      esc(cellText(k, r[k])) +
                       "</td>",
                   )
                   .join("") +
@@ -3051,59 +3806,173 @@
       draw();
     }
 
+    function headline(a, p) {
+      a.className = "hero";
+      a.innerHTML = Object.entries(p.rows[0])
+        .map(
+          ([key, v], i) =>
+            "<div><span>" +
+            key +
+            "</span><b>" +
+            valueText(v, "平均") +
+            "</b><small>" +
+            (i === 2 ? "共通 " : "収録 ") +
+            fmt(p.counts[i]) +
+            " / " +
+            fmt(result.expected) +
+            " 分" +
+            (p.counts[i] < result.expected ? " ・部分集計" : "") +
+            "</small></div>",
+        )
+        .join("");
+    }
+    function nice(n) {
+      if (!valid(n) || n <= 0) return 1;
+      let size = 10 ** Math.floor(Math.log10(n));
+      return ([1, 2, 2.5, 5, 10].find((x) => x * size >= n) || 10) * size;
+    }
+    const chartSizes = new WeakMap();
+    const resizePlots = new ResizeObserver((entries) => {
+      for (let entry of entries) {
+        let info = chartSizes.get(entry.target),
+          width = entry.target.clientWidth;
+        if (info && width && info.width !== width) {
+          info.width = width;
+          info.draw();
+        }
+      }
+    });
     function chart(a, p, i) {
       let rows = p.rows,
         line = p.type === "line",
-        keys = line
-          ? Object.keys(rows[0]).filter((x) => !["時点", "x", "切断"].includes(x) && !/^[_#]/.test(x))
-          : [],
+        keys =
+          p.keys ||
+          (line
+            ? Object.keys(rows[0]).filter((k) => !["時点", "x", "切断"].includes(k) && !/^[_#]/.test(k))
+            : []),
         hidden = new Set(),
         lo = 0,
         hi = rows.length,
-        selected = 0;
-      a.innerHTML +=
-        '<div class="row">' +
-        (line ? "<button>＋</button><button>−</button><button>←</button><button>→</button>" : "") +
-        '<button>拡大 / 戻る</button><button>SVG</button><button>PNG</button><button>CSV</button></div><div class="row"></div><div class="scroll"></div><pre></pre>';
-      let area = a.querySelector(".scroll"),
-        out = a.querySelector("pre"),
+        selected = null,
+        split = p.split;
+      let metric = p.metric || (p.sensitivity ? "順位" : ""),
+        rank = ["順位", "平均順位"].includes(metric),
+        indexMetric = ["ARI", "RCI", "CAI", "PI", "RCI10"].includes(metric);
+      const shade = (k) =>
+        k === "6局合計"
+          ? F.dark
+            ? "#e5eaf5"
+            : "#243a5c"
+          : k === "コア"
+            ? "#0d9e89"
+            : k === "世帯"
+              ? "#3475db"
+              : p.sensitivity && /^\d+ /.test(k)
+                ? colors[keys.indexOf(k) % 6]
+                : color(k);
+      a.querySelector("h2").insertAdjacentHTML(
+        "afterend",
+        '<div class="toolbar">' +
+          (line
+            ? '<button title="拡大">＋</button><button title="縮小">−</button><button title="前へ">←</button><button title="次へ">→</button>'
+            : "") +
+          '<button title="全画面切替">⛶</button><details><summary>出力</summary><div><button>SVG</button><button>PNG</button><button>CSV</button></div></details></div>',
+      );
+      a.insertAdjacentHTML(
+        "beforeend",
+        '<div class="legend"></div><div class="scroll plot"></div><div class="cursorData"></div>',
+      );
+      let area = a.querySelector(".plot"),
+        out = a.querySelector(".cursorData"),
+        legend = a.querySelector(".legend"),
         buttons = [...a.querySelectorAll("button")];
-      function zoom(n, move = 0) {
-        let size = Math.min(rows.length, Math.max(2, Math.ceil((hi - lo) * n)));
-        lo = Math.max(0, Math.min(rows.length - size, Math.round((lo + hi - size) / 2 + size * move)));
-        hi = lo + size;
+      function zoom(factor, shift = 0) {
+        let n = Math.min(rows.length, Math.max(2, Math.ceil((hi - lo) * factor)));
+        lo = Math.max(0, Math.min(rows.length - n, Math.round((lo + hi - n) / 2 + n * shift)));
+        hi = lo + n;
+        selected = null;
         draw();
       }
       if (line) {
         for (let args of [[0.5], [2], [1, -0.5], [1, 0.5]]) buttons.shift().onclick = () => zoom(...args);
-        if (rows[0].x > 500000) {
-          let jump = document.createElement("button");
-          jump.textContent = "選択日の時系列へ";
-          jump.onclick = () => {
-            let day = date(rows[selected].x);
-            page = 1;
-            send("render", { f: { ...F, start: day, end: day, interval: "1", days: 1 } });
+        if (p.split) {
+          let toggle = document.createElement("button");
+          toggle.textContent = "重ねる";
+          toggle.onclick = () => {
+            split = !split;
+            toggle.textContent = split ? "重ねる" : "上下に分ける";
+            draw();
           };
-          area.previousSibling.append(jump);
+          legend.append(toggle);
         }
         for (let k of keys) {
           let b = document.createElement("button");
-          b.textContent = k;
-          b.style.borderBottom = "3px " + (k.endsWith("コア") ? "dashed" : "solid") + " " + color(k);
+          b.style.setProperty("--series", shade(k));
+          b.className = "swatch";
+          b.textContent = human(k);
+          b.setAttribute("aria-pressed", "true");
           b.onclick = () => {
             if (hidden.has(k)) hidden.delete(k);
             else hidden.add(k);
-            b.style.opacity = hidden.has(k) ? 0.4 : 1;
+            b.setAttribute("aria-pressed", String(!hidden.has(k)));
             draw();
           };
-          area.previousSibling.append(b);
+          legend.append(b);
         }
       }
-      buttons[0].onclick = () => a.classList.toggle("full");
-      buttons[1].onclick = () => download(i + ".svg", area.firstChild.outerHTML, "image/svg+xml");
+      buttons[0].onclick = () => {
+        a.classList.toggle("full");
+        draw();
+      };
+      function graphic() {
+        let svg = area.firstChild.cloneNode(true);
+        svg.querySelector(".cursor")?.remove();
+        let w = +svg.getAttribute("width"),
+          h = +svg.getAttribute("height"),
+          extra = 60 + Math.ceil(keys.length / 5) * 18;
+        svg.setAttribute("height", h + extra);
+        svg.setAttribute("viewBox", "0 " + -extra + " " + w + " " + (h + extra));
+        svg.insertAdjacentHTML(
+          "afterbegin",
+          '<rect x="0" y="-' +
+            extra +
+            '" width="' +
+            w +
+            '" height="' +
+            extra +
+            '" fill="' +
+            getComputedStyle(a).backgroundColor +
+            '"/><text x="14" y="' +
+            (24 - extra) +
+            '">' +
+            esc(human(p.title)) +
+            '</text><text font-size="12" x="14" y="' +
+            (44 - extra) +
+            '">' +
+            esc(result.period) +
+            "</text>" +
+            keys
+              .filter((k) => !hidden.has(k))
+              .map(
+                (k, j) =>
+                  '<text font-size="12" x="' +
+                  (14 + ((j % 5) * w) / 5) +
+                  '" y="' +
+                  (62 + Math.floor(j / 5) * 18 - extra) +
+                  '" fill="' +
+                  shade(k) +
+                  '">' +
+                  esc(human(k)) +
+                  "</text>",
+              )
+              .join(""),
+        );
+        return svg.outerHTML;
+      }
+      buttons[1].onclick = () => download(i + ".svg", graphic(), "image/svg+xml");
       buttons[2].onclick = () => {
         let im = new Image(),
-          url = URL.createObjectURL(new Blob([area.firstChild.outerHTML], { type: "image/svg+xml" }));
+          url = URL.createObjectURL(new Blob([graphic()], { type: "image/svg+xml" }));
         im.onload = () => {
           let c = document.createElement("canvas");
           c.width = im.width * 2;
@@ -3114,7 +3983,299 @@
         };
         im.src = url;
       };
-      buttons[3].onclick = () => exportRows(rows, "chart" + i);
+      buttons[3].onclick = () =>
+        exportRows(
+          line
+            ? rows.map((r) =>
+                Object.fromEntries(
+                  Object.entries(r)
+                    .filter(([k]) => !["x", "切断", "_after"].includes(k))
+                    .map(([k, v]) => [
+                      k.startsWith("#")
+                        ? human(k.slice(1)) + (k === "#期待分" ? "" : " 有効分")
+                        : human(k) + (keys.includes(k) ? " " + unit(metric) : ""),
+                      v,
+                    ]),
+                ),
+              )
+            : rows,
+          "chart" + i,
+        );
+      for (let b of buttons.slice(1))
+        b.addEventListener("click", () => (a.querySelector(".toolbar details").open = false));
+      function drawSeries() {
+        let W = Math.max(360, area.clientWidth || 900),
+          view = rows.slice(lo, hi),
+          left = 64,
+          right = W - 28,
+          pad = 32,
+          panes = split
+            ? [keys.filter((k) => k.endsWith("世帯")), keys.filter((k) => k.endsWith("コア"))]
+            : [keys],
+          h = split ? 174 : 220,
+          H = panes.length * (h + pad) + 45;
+        let css = getComputedStyle(a),
+          ink = css.color,
+          bg = css.backgroundColor,
+          svg = "",
+          x0 = view[0].x,
+          x1 = view.at(-1).x,
+          visible = keys.filter((k) => !hidden.has(k));
+        let X = (x) => (x1 === x0 ? (left + right) / 2 : left + ((right - left) * (x - x0)) / (x1 - x0));
+        let low = 0,
+          high = indexMetric ? 100 : 0;
+        for (let r of view)
+          for (let k of visible)
+            if (valid(r[k])) {
+              low = Math.min(low, r[k]);
+              high = Math.max(high, r[k]);
+            }
+        let signed = ["DMI", "CE"].includes(metric) || low < 0,
+          inc = nice((high - low || 1) / 5);
+        if (signed) {
+          inc = nice((Math.max(-low, high) || 1) / 3);
+          high = inc * Math.ceil((Math.max(-low, high) || 1) / inc);
+          low = -high;
+        } else high = inc * Math.max(1, Math.ceil(high / inc));
+        if (rank) {
+          low = 1;
+          high = p.sensitivity ? Math.max(2, keys.length) : 6;
+          inc = Math.max(1, Math.ceil((high - 1) / 7));
+        }
+        if (metric === "HHI") {
+          low = 0;
+          high = 1;
+          inc = 0.2;
+        }
+        if (metric === "Neff") {
+          low = 1;
+          high = 6;
+          inc = 1;
+        }
+        const label = (x, y, t, align = "middle", bold = false) =>
+          (svg +=
+            '<text x="' +
+            x +
+            '" y="' +
+            y +
+            '" text-anchor="' +
+            align +
+            '" font-size="12" font-weight="' +
+            (bold ? 650 : 400) +
+            '">' +
+            esc(t) +
+            "</text>");
+        const path = (d, c, width = 1, opacity = 1) => {
+          if (d)
+            svg +=
+              '<path d="' +
+              d +
+              '" fill="none" stroke="' +
+              c +
+              '" stroke-width="' +
+              width +
+              '" opacity="' +
+              opacity +
+              '"/>';
+        };
+        const clockAxis = p.origin != null || p.clockAxis,
+          span = x1 - x0,
+          slots = Math.max(2, Math.floor((right - left) / 100));
+        function dateLabel(t) {
+          if (p.sensitivity) return fmt(t) + "%";
+          if (clockAxis) return (p.origin != null ? t - p.origin : t) + (p.clockAxis ? "時" : "分");
+          let s = stamp(t);
+          if (p.step === "年") return s.slice(0, 4) + "年";
+          if (p.step === "月" || p.step === "四半期") return s.slice(0, 7);
+          if (span >= 14400 || !+p.step)
+            return date(t).slice(date(x0).slice(0, 4) === date(x1).slice(0, 4) ? 5 : 0);
+          return date(x0) === date(x1) ? s.slice(11) : s.slice(5);
+        }
+        let ticks = [];
+        if (!span) ticks = [x0];
+        else if (p.sensitivity || clockAxis) {
+          let step =
+            p.sensitivity && span < 100
+              ? nice(span / slots)
+              : p.sensitivity && span === 100
+                ? slots >= 10
+                  ? 10
+                  : slots >= 5
+                    ? 20
+                    : slots >= 4
+                      ? 25
+                      : 50
+                : Math.max(1, Math.ceil(nice(span / slots)));
+          for (let x = Math.ceil(x0 / step) * step; x <= x1; x += step) ticks.push(x);
+        } else if (span >= 86400 || ["月", "四半期", "年"].includes(p.step)) {
+          let mo = span / 43830 / slots,
+            step =
+              [1, 2, 3, 6, 12, 24, 36, 60, 120, 240, 600, 1200].find(
+                (n) => n >= mo && n >= ({ 年: 12, 四半期: 3 }[p.step] || 1),
+              ) || 1200;
+          let dt = new Date((x0 + 540) * 60000),
+            m = dt.getUTCFullYear() * 12 + dt.getUTCMonth();
+          for (let j = Math.ceil(m / step) * step; ; j += step) {
+            let t = Date.UTC(Math.floor(j / 12), j % 12, 1) / 60000 - 540;
+            if (t > x1) break;
+            if (t >= x0) ticks.push(t);
+          }
+        } else {
+          let step = [
+            1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 360, 720, 1440, 2880, 4320, 10080, 20160, 43200, 86400,
+          ].find((n) => n >= span / slots && n >= (!+p.step || span >= 14400 ? 1440 : 1));
+          for (let x = Math.ceil((x0 + 540) / step) * step - 540; x <= x1; x += step) ticks.push(x);
+        }
+        if (span && ticks.length < 2) ticks = [x0, x1];
+        for (let [panel, series] of panes.entries()) {
+          let top = pad + panel * (h + pad),
+            Y = (v) => top + h * (rank ? (v - low) / (high - low) : (high - v) / (high - low));
+          if (split) label(12, top - 13, panel ? "コア" : "世帯", "start", true);
+          for (let j = 0; j <= Math.round((high - low) / inc); j++) {
+            let v = low + j * inc;
+            if (v > high + 1e-8) break;
+            let y = Y(v);
+            path("M" + left + " " + y + "H" + right, ink, 1, v === 0 ? 0.3 : 0.12);
+            label(left - 9, y + 4, fmt(+v.toFixed(8)) + unit(metric), "end");
+          }
+          if (indexMetric) {
+            path("M" + left + " " + Y(100) + "H" + right, "#b77715", 1.5);
+            label(right, Y(100) - 6, "基準 100", "end", true);
+          }
+          for (let x of ticks) {
+            path("M" + X(x) + " " + top + "v" + h, ink, 1, 0.08);
+            if (panel === panes.length - 1)
+              label(X(x), top + h + 23, dateLabel(x), X(x) > W - 52 ? "end" : "middle");
+          }
+          for (let k of series) {
+            if (hidden.has(k)) continue;
+            let d = "",
+              count = 0,
+              prior,
+              bucket = [],
+              pixel;
+            function flush() {
+              if (!bucket.length) return;
+              let keep = bucket;
+              if (!p.sensitivity && bucket.length > 4) {
+                let a = bucket[0],
+                  b = a;
+                for (let r of bucket) {
+                  if (r[k] < a[k]) a = r;
+                  if (r[k] > b[k]) b = r;
+                }
+                keep = [...new Set([bucket[0], a, b, bucket.at(-1)])].sort((a, b) => a.x - b.x);
+              }
+              for (let r of keep) {
+                let x = X(r.x).toFixed(2),
+                  y = Y(r[k]).toFixed(2);
+                if (!count) d += "M" + x + " " + y;
+                else d += p.sensitivity ? "V" + Y(prior._after[k]) + "H" + x + "V" + y : "L" + x + " " + y;
+                count++;
+                prior = r;
+              }
+              bucket = [];
+            }
+            function finish() {
+              flush();
+              if (count === 1)
+                svg +=
+                  '<circle cx="' + X(prior.x) + '" cy="' + Y(prior[k]) + '" r="3" fill="' + shade(k) + '"/>';
+              count = 0;
+            }
+            for (let r of view) {
+              if (r.切断 || !valid(r[k])) finish();
+              if (!valid(r[k])) continue;
+              let px = Math.floor(X(r.x));
+              if (px !== pixel) flush();
+              bucket.push(r);
+              pixel = px;
+            }
+            finish();
+            path(
+              d,
+              shade(k),
+              !split && p.split && k.endsWith("世帯") ? 3.5 : 2,
+              !split && p.split && k.endsWith("世帯") ? 0.58 : 1,
+            );
+          }
+        }
+        area.innerHTML =
+          '<svg xmlns="http://www.w3.org/2000/svg" tabindex="0" role="img" aria-label="' +
+          esc(human(p.title)) +
+          '" width="' +
+          W +
+          '" height="' +
+          H +
+          '" style="height:auto;background:' +
+          bg +
+          '" viewBox="0 0 ' +
+          W +
+          " " +
+          H +
+          '" fill="' +
+          ink +
+          '" font-family="sans-serif"><rect width="100%" height="100%" fill="' +
+          bg +
+          '"/>' +
+          svg +
+          '<path class="cursor" stroke="' +
+          ink +
+          '" stroke-width="1.5"/></svg>';
+        let plot = area.firstChild;
+        out.innerHTML = "";
+        function inspect(j) {
+          selected = Math.max(lo, Math.min(hi - 1, j));
+          let r = rows[selected],
+            x = X(r.x);
+          plot.querySelector(".cursor").setAttribute("d", "M" + x + " " + pad + "V" + (H - 45));
+          out.innerHTML =
+            "<strong>" +
+            esc(r.時点) +
+            '</strong><div class="scroll"><table><tr><th>系列</th><th>' +
+            esc(metricLabel(metric)) +
+            "</th>" +
+            (r["#期待分"] != null ? "<th>有効分 / 対象分</th>" : "") +
+            "</tr>" +
+            visible
+              .map(
+                (k) =>
+                  "<tr><td>" +
+                  esc(human(k)) +
+                  "</td><td>" +
+                  valueText(r[k], metric) +
+                  "</td>" +
+                  (r["#期待分"] != null ? "<td>" + fmt(r["#" + k]) + " / " + fmt(r["#期待分"]) + "</td>" : "") +
+                  "</tr>",
+              )
+              .join("") +
+            "</table></div>";
+          if (r.x > 500000 && (+p.step || p.step === "日")) {
+            let b = document.createElement("button");
+            b.textContent = "この日を1分ごとに見る";
+            b.onclick = () => {
+              page = 1;
+              send("render", { f: { ...F, start: date(r.x), end: date(r.x), days: 1, interval: "1", metric } });
+            };
+            out.append(b);
+          }
+        }
+        plot.onpointerdown = (e) => {
+          let rect = plot.getBoundingClientRect(),
+            x = ((e.clientX - rect.left) * W) / rect.width;
+          let j = lo;
+          for (let i = lo + 1; i < hi; i++) if (Math.abs(X(rows[i].x) - x) < Math.abs(X(rows[j].x) - x)) j = i;
+          inspect(j);
+        };
+        plot.onkeydown = (e) => {
+          if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+            e.preventDefault();
+            inspect(selected == null ? lo : selected + (e.key === "ArrowLeft" ? -1 : 1));
+          }
+        };
+        if (selected != null) inspect(selected);
+      }
+
       function draw() {
         let W = line || p.type === "timeline" ? 1020 : 580,
           H = line ? 365 : p.type === "scatter" ? 310 : Math.max(140, Math.min(30, rows.length) * 32 + 86),
@@ -3168,99 +4329,11 @@
               esc(t) +
               "</title></circle>");
         rect(0, 0, W, H, bg);
-        text(12, 20, p.title + "　" + result.period, "start", 12);
         if (line) {
-          let view = rows.slice(lo, hi),
-            min = Infinity,
-            max = -Infinity,
-            x0 = view[0].x,
-            x1 = view.at(-1).x,
-            X = (r) => 68 + ((r.x - x0) / (x1 - x0 || 1)) * 925,
-            Y = (v) => 310 - ((v - min) / (max - min || 1)) * 260;
-          for (let k of keys)
-            if (!hidden.has(k))
-              for (let r of view)
-                if (valid(r[k])) {
-                  min = Math.min(min, r[k]);
-                  max = Math.max(max, r[k]);
-                }
-          if (min === max) {
-            min--;
-            max++;
-          }
-          for (let j = 0; j <= 4; j++) {
-            let y = 310 - j * 65;
-            text(62, y + 5, fmt(min + ((max - min) * j) / 4), "end");
-            path("M68 " + y + "H993", ink, 'opacity=".14"');
-          }
-          text(68, 340, view[0].時点);
-          text(993, 340, view.at(-1).時点, "end");
-          for (let k of keys)
-            if (!hidden.has(k)) {
-              let bucket = [],
-                last,
-                prev,
-                paths = ["", ""],
-                c = color(k);
-              function flush() {
-                if (!bucket.length) return;
-                let a = bucket[0],
-                  b = a;
-                for (let r of bucket) {
-                  if (r[k] < a[k]) a = r;
-                  if (r[k] > b[k]) b = r;
-                }
-                for (let r of [...new Set([bucket[0], a, b, bucket.at(-1)])].sort((a, b) => a.x - b.x)) {
-                  let x = X(r),
-                    y = Y(r[k]),
-                    est = r["_" + k] > 0;
-                  if (prev)
-                    paths[+(est || prev["_" + k] > 0)] += "M" + X(prev) + " " + Y(prev[k]) + "L" + x + " " + y;
-                  if (view.length < 150 || !prev) dot(x, y, c, k + " " + fmt(r[k]), 3, est);
-                  prev = r;
-                }
-                bucket = [];
-              }
-              for (let r of view) {
-                let x = Math.floor(X(r));
-                if (x !== last || r.切断 || !valid(r[k])) flush();
-                if (r.切断 || !valid(r[k])) prev = null;
-                if (valid(r[k])) bucket.push(r);
-                last = x;
-              }
-              flush();
-              paths.forEach((d, i) => {
-                if (d)
-                  path(
-                    d,
-                    c,
-                    'stroke-width="2" stroke-dasharray="' +
-                      (i ? "2 5" : k.endsWith("コア") ? "9 3" : "none") +
-                      '"',
-                  );
-              });
-            }
-          area.onpointerdown = (e) => {
-            let box = area.firstChild.getBoundingClientRect(),
-              x = ((e.clientX - box.left) * W) / box.width,
-              r = view.reduce((a, b) => (Math.abs(X(a) - x) < Math.abs(X(b) - x) ? a : b));
-            selected = rows.indexOf(r);
-            out.textContent =
-              r.時点 +
-              "　" +
-              keys
-                .filter((k) => !hidden.has(k))
-                .map(
-                  (k) =>
-                    k +
-                    " " +
-                    fmt(r[k]) +
-                    (r["#" + k] != null
-                      ? " (" + r["#" + k] + "/" + r["#期待分"] + "分・推定 " + fmt(r["_" + k]) + "%)"
-                      : ""),
-                )
-                .join("　");
-          };
+          drawSeries();
+          chartSizes.set(area, { draw, width: area.clientWidth });
+          resizePlots.observe(area);
+          return;
         } else if (p.type === "box") {
           let max = Math.max(...rows.map((r) => r.最高), 0.01),
             X = (v) => 105 + (450 * v) / max;
@@ -3302,22 +4375,38 @@
           text(10, H - 12, "緑 ＋　赤 −　同一目盛");
         } else if (p.type === "scatter") {
           let a = rows.filter((r) => valid(r.x + r.y)),
-            x = Math.max(1, ...a.map((r) => r.x)),
-            y = Math.max(1, ...a.map((r) => r.y));
-          path("M58 40V270H550", ink);
-          text(45, 48, fmt(y), "end");
-          text(550, 294, fmt(x), "end");
-          text(42, 290, "0");
+            isIndex = p.title.includes("ARI"),
+            xMax = Math.max(isIndex ? 100 : 1, ...a.map((r) => r.x)),
+            yMax = Math.max(isIndex ? 100 : 1, ...a.map((r) => r.y)),
+            dx = nice(xMax / 5),
+            dy = nice(yMax / 4),
+            x = dx * Math.ceil(xMax / dx),
+            y = dy * Math.ceil(yMax / dy);
+          const X = (v) => 58 + (450 * v) / x,
+            Y = (v) => 270 - (225 * v) / y;
+          for (let j = 0; j <= Math.round(x / dx); j++) {
+            let u = X(j * dx);
+            path("M" + u + " 45V270", ink, 'opacity=".14"');
+            text(u, 294, fmt(j * dx) + (isIndex ? "" : "%"), "middle", 12);
+          }
+          for (let j = 0; j <= Math.round(y / dy); j++) {
+            let v = Y(j * dy);
+            path("M58 " + v + "H508", ink, 'opacity=".14"');
+            text(47, v + 4, fmt(j * dy) + (isIndex ? "" : "%"), "end", 12);
+          }
+          if (isIndex) {
+            path("M" + X(100) + " 45V270M58 " + Y(100) + "H508", "#b77715");
+          }
           a.forEach((r) => {
-            let u = 58 + (435 * r.x) / x,
-              v = 270 - (215 * r.y) / y;
+            let u = X(r.x),
+              v = Y(r.y);
             dot(u, v, color(r.対象), fmt(r.x) + " / " + fmt(r.y), 7);
             text(u + 8, v - 5, r.対象);
           });
         } else {
-          let max = rows.reduce((m, r) => Math.max(m, Math.abs(r.値 || 0)), 0.001),
+          let max = rows.reduce((m, r) => Math.max(m, Math.abs(r.値 || 0)), indexMetric ? 100 : 0.001),
             div = p.diverge || rows.some((r) => r.値 < 0),
-            origin = div ? 315 : 140,
+            origin = div ? 290 : 140,
             start = rows[0].開始,
             end = rows.reduce((e, r) => Math.max(e, r.終了), 0);
           rows.slice(0, 30).forEach((r, j) => {
@@ -3326,7 +4415,7 @@
             if (p.type === "bars") {
               let w = (Math.abs(r.値) / max) * (div ? 175 : 350);
               rect(origin - (r.値 < 0 ? w : 0), y, w, 19, color(r.対象), r.対象);
-              text(W - 8, y + 15, fmt(r.値), "end");
+              text(W - 8, y + 15, valueText(r.値, p.metric), "end");
               path("M" + origin + " " + (y - 6) + "v32", ink);
             }
             if (p.type === "stack") {
@@ -3357,11 +4446,16 @@
               }
             }
           });
+          if (indexMetric && p.type === "bars") {
+            let x = origin + 35000 / max;
+            path("M" + x + " 30V" + (H - 35), ink, 'opacity=".65"');
+            text(x, H - 12, "基準 100", "middle", 12);
+          }
           if (rows.length > 30) text(5, H - 12, "先頭30件");
         }
         area.innerHTML =
           '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' +
-          esc(p.title) +
+          esc(human(p.title)) +
           '" width="' +
           W +
           '" height="' +
