@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>TVAL Analytics Lab v2.1 ｜ 視聴率総合分析ラボ</title>
+  <title>TVAL Analytics Lab v2.2 ｜ 視聴率総合分析ラボ</title>
   <style>
     * {
       box-sizing: border-box;
@@ -580,7 +580,7 @@
     }
   </style>
   <header>
-    <i></i><b>TVAL Analytics Lab</b><small>v2.1　視聴率総合分析ラボ</small><span style="flex: 1"></span
+    <i></i><b>TVAL Analytics Lab</b><small>v2.2　視聴率総合分析ラボ</small><span style="flex: 1"></span
     ><small id="count"></small><button id="theme">◐ 配色</button
     ><button class="primary" onclick="go(11)">＋ 取り込み</button>
   </header>
@@ -1068,11 +1068,31 @@
           }
       }
 
+      // Keep missing ends in storage: inferred ends can be recalculated as the schedule grows.
+      function resolveShows(items) {
+        const out = items.map((p) => ({ ...p }));
+        for (const i of ids) {
+          const a = out.filter((p) => p.stationId === i).sort((p, q) => p.start - q.start);
+          let next = null;
+          for (let j = a.length - 1; j >= 0; j--) {
+            const p = a[j];
+            if (j < a.length - 1 && a[j + 1].start > p.start) next = a[j + 1].start;
+            if (next !== null && next - p.start <= 720 &&
+                (!p.end || (p.endStatus === "推定" && next < p.end))) {
+              p.end = next;
+              p.endStatus = "推定";
+              p.inferredFromNext = true;
+            }
+          }
+        }
+        return out;
+      }
       function programme(s, base, source) {
         let list = [],
           errors = [],
           station = -1,
           start = null,
+          pendingEnd = null,
           lines = [...csv(s)],
           h = lines[0]?.[1] || [],
           tab = h.includes("局") || h.includes("stationId"),
@@ -1090,12 +1110,7 @@
           src = source,
         ) {
           check(ids.includes(i) && valid(t) && title, "局・開始・番組名を確認");
-          check(!end || end > t, "終了が開始以前");
-          let prev = last[i];
-          if (prev && !prev.end && prev.start < t && t - prev.start <= 720 && !tab) {
-            prev.end = t;
-            prev.endStatus = "推定";
-          }
+          check(end === null || (end > t && end - t <= 10080), "終了時刻を確認（最大7日）");
           let p = {
             programId: uid(),
             stationId: i,
@@ -1116,16 +1131,19 @@
           list.push(p);
           last[i] = p;
         }
-        const channel = (x) =>
-          names.includes(x)
-            ? names.indexOf(x)
-            : short.includes(x)
-              ? short.indexOf(x)
-              : codes.includes(x)
-                ? codes.indexOf(x)
-                : /^[0-5]$/.test(x)
-                  ? +x
-                  : -1;
+        const channel = (x) => {
+          x = String(x ?? "").normalize("NFKC").trim().replace(/[ 　]+/g, "");
+          if (names.includes(x)) return names.indexOf(x);
+          if (short.includes(x)) return short.indexOf(x);
+          if (codes.includes(x.toLowerCase())) return codes.indexOf(x.toLowerCase());
+          if (/^[0-5]$/.test(x)) return +x;
+          const aliases = {
+            "NHK総合1": 0, "NHK総合・東京": 0, "NHK総合1・東京": 0,
+            "日テレ1": 1, "日本テレビ1": 1, "テレビ朝日1": 2, "テレ朝1": 2,
+            "TBSテレビ": 3, "TBS1": 3, "テレビ東京1": 4, "テレ東1": 4, "フジテレビ1": 5
+          };
+          return Object.hasOwn(aliases, x) ? aliases[x] : -1;
+        };
         for (let [n, r] of lines) {
           try {
             if (tab) {
@@ -1161,20 +1179,22 @@
                 station = channel(x);
                 continue;
               }
-              let m = x.match(/^(\d\d?:\d\d)(?:\s+(.+))?$/);
+              let m = x.match(/^(\d\d?:\d\d)(?:\s*[～〜~–—-]\s*(\d\d?:\d\d))?(?:\s+(.+))?$/);
               if (m) {
                 check(start === null, "直前の番組名なし");
                 start = time(base + " " + m[1], true);
                 if (last[station] && start < last[station].start && clock(m[1]) < 360) start += 1440;
-                if (!m[2]) continue;
-                x = m[2];
+                pendingEnd = m[2] ? time(base + " " + m[2], true) : null;
+                if (pendingEnd !== null && pendingEnd < start) pendingEnd += 1440;
+                if (!m[3]) continue;
+                x = m[3];
               }
-              add(station, start, x);
-              start = null;
+              add(station, start, x, pendingEnd);
+              start = pendingEnd = null;
             }
           } catch (e) {
             errors.push(n + "行 " + e.message);
-            start = null;
+            start = pendingEnd = null;
           }
         }
         if (start !== null) errors.push("最後の番組名なし");
@@ -1229,7 +1249,7 @@
               ? times.at(-1) - minute(times.at(-1)) + 1440
               : 0,
           stations = f.stations,
-          shows = state.shows,
+          shows = resolveShows(state.shows),
           byStation = ids.map((i) =>
             shows.filter((p) => p.stationId === i && p.end).sort((a, b) => a.start - b.start),
           ),
@@ -1561,8 +1581,8 @@
             for (let t = l; t < r; t++) if (index.has(t) && t >= left && t < right && allowed(t)) a.push(t);
             return a;
           },
-          episodes = () =>
-            programs()
+          episodeRows = (list = programs()) =>
+            list
               .flatMap((p) =>
                 kinds.map((k) => ({
                   ...score(range(p.start, p.end), p.stationId, k, p.title, p.end - p.start),
@@ -1575,8 +1595,8 @@
                   区分: p.specialType,
                   枠: p.programId,
                 })),
-              )
-              .filter(ok);
+              ),
+          episodes = () => episodeRows().filter(ok);
         if (page !== 11) {
           cache.summaryKey = summaryKey;
           cache.summary = summary;
@@ -1809,7 +1829,7 @@
               x = a[0];
             return {
               ...(program
-                ? { 番組: x.対象, ...(x.局 ? { 局: x.局, 開始: x.開始 } : { 回数: x.回数 }) }
+                ? { 番組: x.対象, ...(x.局 ? { 局: x.局, 開始: x.開始, 終了: x.終了 } : { 回数: x.回数 }) }
                 : { 放送局: x.対象 }),
               世帯: h?.平均,
               コア: c?.平均,
@@ -2359,9 +2379,42 @@
               bars(labels[primary] + " " + m, first, m, m === "DMI");
           }
           if (page === 4) {
-            let ep = episodes(),
-              list = programs(),
+            let list = programs(),
+              raw = episodeRows(list),
+              ep = raw.filter(ok),
               g = f.group;
+            const rowsById = group(raw, (r) => r.枠);
+            const statusRows = shows.slice().sort((p, q) => p.start - q.start || p.stationId - q.stationId).map((p) => {
+              const scored = rowsById.get(p.programId) || [];
+              const validRows = scored.filter(ok);
+              let status;
+              if (!p.end) status = "終了時刻不明（編集で設定）";
+              else if (!times.length) status = "視聴率データ未登録";
+              else if (p.start >= right || p.end <= left) status = "選択期間外";
+              else if (!stations.includes(p.stationId)) status = "表示局の対象外";
+              else if (!match(p)) status = "番組名・ジャンル・区分の条件外";
+              else if (!scored.some((r) => r.観測分 > 0)) {
+                let allowedMinute = false;
+                for (let t = Math.max(p.start, left); t < Math.min(p.end, right); t++) {
+                  if (allowed(t)) { allowedMinute = true; break; }
+                }
+                status = allowedMinute ? "放送時間内の視聴率なし" : "曜日・時間帯の対象外";
+              } else if (!validRows.length) status = "最低収録率・日数の条件未達";
+              else if (validRows.length < 2 || validRows.some((r) => r["収録%"] < 100)) status = "部分集計";
+              else status = "分析可能";
+              return {
+                番組: p.title, 局: short[p.stationId], 開始: stamp(p.start),
+                終了: p.end ? stamp(p.end) : "未設定", 終了時刻: p.endStatus,
+                分析状態: status, _id: p.programId
+              };
+            });
+            const ready = statusRows.filter((r) => ["部分集計", "分析可能"].includes(r.分析状態)).length;
+            add("登録番組の状況", [
+              "登録 " + shows.length + "枠 ／ 分析可能 " + ready + "枠（部分集計を含む） ／ 対象外 " + (shows.length - ready) + "枠",
+              times.length ? "視聴率収録期間：" + stamp(times[0]) + " ～ " + stamp(times.at(-1)) : "視聴率データは未登録です。",
+              "対象外の番組も一覧に残ります。［分析］でその枠の放送日・境界分析に切り替え、［編集］で放送時間を修正できます。"
+            ], "note");
+            add("登録番組一覧（全期間）", statusRows, "shows");
             if (g) {
               let groups = group(
                 list,
@@ -2386,13 +2439,31 @@
                 .filter(ok);
             }
             if (!list.length)
-              note("番組表を確認", ["データ管理から番組表を追加し、終了時刻を設定してください。"]);
+              note("現在の条件で集計できる番組枠がありません", [
+                shows.length ? "登録番組一覧の分析状態を確認してください。" : "上の「番組表の追加・編集」から番組表を登録してください。"
+              ]);
             else {
               add(
                 "編成 ｜ 選択期間内",
                 list.map((p) => ({ 対象: p.title, 局: short[p.stationId], 開始: p.start, 終了: p.end })),
                 "timeline",
               );
+              add("番組別成績 ｜ 収録100%未満は部分集計", combined(ep, true), "table", {
+                columns: [
+                  "番組",
+                  "局",
+                  "開始",
+                  "終了",
+                  "回数",
+                  "世帯",
+                  "コア",
+                  "コア／世帯",
+                  "ARI",
+                  "放送分",
+                  "世帯収録%",
+                  "コア収録%",
+                ],
+              });
               for (let k of sharedMetrics.includes(f.metric) ? [0] : kinds) {
                 let list = ep.filter((r) => r.系列 === labels[k]);
                 bars(
@@ -2402,20 +2473,6 @@
                   ["CE", "DMI"].includes(f.metric),
                 );
               }
-              add("番組別成績 ｜ 収録100%未満は部分集計", combined(ep, true), "table", {
-                columns: [
-                  "番組",
-                  "局",
-                  "開始",
-                  "回数",
-                  "世帯",
-                  "コア",
-                  "コア／世帯",
-                  "放送分",
-                  "世帯収録%",
-                  "コア収録%",
-                ],
-              });
               add("番組別の独自評価", combined(ep, true), "table", {
                 fold: true,
                 columns: ["番組", "局", "開始", "ARI", "RCI", "CAI", "CE", "世帯PI", "コアPI"],
@@ -2850,7 +2907,9 @@
             );
           if (page === 10) add("局別の視聴率とシェア", combined(summary));
         }
-        return { panels, period, expected, summary: page === 9 || page === 10 ? summary : undefined };
+        return { panels, period, expected,
+          eligibleShows: page === 4 ? programs().map((p) => p.programId) : [],
+          summary: page === 9 || page === 10 ? summary : undefined };
       }
       function validateShow(p) {
         check(
@@ -3049,24 +3108,40 @@
             m.base,
             m.file?.name || "手入力",
           );
-          for (let p of preview) {
+          const seen = new Set(state.shows.map((p) => p.stationId + "/" + p.start));
+          preview = preview.filter((p) => {
             validateShow(p);
-            if (
-              [...state.shows, ...preview].some(
-                (x) =>
-                  x !== p &&
-                  x.stationId === p.stationId &&
-                  (x.start === p.start || (x.start < p.end && x.end > p.start)),
-              )
-            )
-              result.errors.push(p.title + " 重複・時間重なり");
+            const key = p.stationId + "/" + p.start;
+            if (seen.has(key)) {
+              result.errors.push(p.title + "：同じ局・開始時刻の登録済み枠をスキップ（変更は編集から）");
+              return false;
+            }
+            seen.add(key);
+            return true;
+          });
+          const combined = resolveShows([...state.shows, ...preview]);
+          const added = new Set(preview.map((p) => p.programId));
+          result.preview = combined.filter((p) => added.has(p.programId));
+          if (times.length) {
+            const outside = result.preview.filter((p) =>
+              p.start > times.at(-1) || (p.end ? p.end <= times[0] : date(p.start) < date(times[0]))
+            ).length;
+            if (outside) result.errors.push(outside + "枠が視聴率の収録範囲外です。放送日・時刻を確認してください（登録は可能）。");
+          }
+          for (let p of result.preview) {
+            if (combined.some((x) => x.programId !== p.programId &&
+                x.stationId === p.stationId && x.start < p.end && x.end > p.start))
+              result.errors.push(p.title + "：放送時間の重なりを確認してください");
           }
           return result;
         } else if (op === "program" || op === "delete" || op === "accept") {
-          let a = op === "accept" ? m.list : op === "program" ? [m.item] : [];
+          const selected = new Set((m.list || []).map((p) => p.programId));
+          let a = op === "accept" ? preview.filter((p) => selected.has(p.programId)) : op === "program" ? [m.item] : [];
           a.forEach(validateShow);
           cache = null;
           await save({ ...state, shows: [...state.shows.filter((p) => p.programId !== m.id), ...a] }, false);
+          if (op === "accept") preview = [];
+          message = op === "delete" ? "番組を削除しました" : a.length + "枠を保存しました";
         } else if (op === "backup")
           return {
             blob: new Blob(
@@ -3132,7 +3207,9 @@
           n: times.length,
           config,
           presets: state.presets,
-          shows: state.shows,
+          shows: resolveShows(state.shows),
+          firstDate: times.length ? date(times[0]) : "",
+          latestDate: times.length ? date(times.at(-1)) : "",
           meta: [...new Set(state.files.map((p) => p.meta))],
           ...analyze(page, config),
         };
@@ -3400,6 +3477,10 @@
       ["データ管理", 11],
     ];
     let management = 0;
+    const focusShows = () => {
+      const eligible = new Set(result.eligibleShows || []);
+      return result.shows.filter((p) => eligible.has(p.programId)).sort((a, b) => a.start - b.start);
+    };
     function filters() {
       const I = (k, l, t, a) => input("f_" + k, l, F[k], t, a),
         S = (k, l, o) => select("f_" + k, l, o, F[k], typeof F[k] === "number");
@@ -3478,8 +3559,8 @@
           select(
             "showFocus",
             "境界分析",
-            ["先頭の該当枠", ...result.shows.map((p) => stamp(p.start) + " " + p.title)],
-            result.shows.findIndex((p) => p.programId === F.focus) + 1,
+            ["先頭の該当枠", ...focusShows().map((p) => stamp(p.start) + " " + short[p.stationId] + " " + p.title)],
+            focusShows().findIndex((p) => p.programId === F.focus) + 1,
           );
       if (page === 6)
         body +=
@@ -3535,7 +3616,7 @@
           if (!p) return;
           for (let k of ["H", "C", "w"]) $("f_" + k).value = p[k];
         }
-        if (e.target.id === "showFocus") F.focus = result.shows[+get("showFocus") - 1]?.programId || "";
+        if (e.target.id === "showFocus") F.focus = focusShows()[+get("showFocus") - 1]?.programId || "";
         if (["f_a", "f_z"].includes(e.target.id)) $("f_band").value = 7;
         update();
       };
@@ -3602,13 +3683,14 @@
         else
           $("view").innerHTML +=
             "<article>経路推定は画像解析上の補助情報です。旧形式で状態不明の値は推定扱いです。完全共通は12値がある分です。色証拠も誤差ゼロを保証しません。通常画面はすべての有効値を使います。「診断の比較対象」を選ぶと、全有効データとの指数差を確認できます。</article>";
-      } else if (!d.n) {
+      } else if (!d.n && page !== 4) {
         $("view").innerHTML +=
           '<article class="empty"><h2>6局の世帯・コア視聴率を比較</h2><p>CSV・ZIP・バックアップを読み込んでください。片方の視聴率だけでも分析できます。</p>' +
           btn("データを取り込む", "go(11)", true) +
           "</article>";
         return;
       }
+      if (page === 4) $("view").innerHTML += programEntry(true);
       if (page === 10)
         $("view").innerHTML +=
           "<section>" +
@@ -3769,7 +3851,9 @@
                     j +
                     '">' +
                     { shows: "編集", history: "取消", conflict: "採用切替" }[p.type] +
-                    "</button></td>"
+                    "</button>" +
+                    (p.type === "shows" && page === 4 ? '<button data-row="' + j + '" data-action="analyze">分析</button>' : "") +
+                    "</td>"
                   : "") +
                 "</tr>",
             )
@@ -3797,7 +3881,7 @@
           (b) =>
             (b.onclick = () => {
               let id = list[b.dataset.row]._id;
-              if (p.type === "shows") edit(id);
+              if (p.type === "shows") b.dataset.action === "analyze" ? analyzeProgram(id) : edit(id);
               else if (p.type === "conflict") send("conflict", { id });
               else if (confirm("このファイルを取り消しますか？")) send("remove", { id });
             }),
@@ -4487,14 +4571,35 @@
         ["世帯", "コア", "統合"].map((x, i) => btn(x + " CSV", 'saveFile("raw",' + i + ")")).join("") +
         btn("全削除", "clearAll()") +
         "</div></article></div>" +
-        '<article><h2>03　番組表</h2><p>テキストは日付・局・時刻・番組名を改行。CSV見出しは 日付,局,開始,終了,番組名,ジャンル,区分,シリーズ,備考 。終了は空欄可。24時以降も入力できます。</p><div class="row">' +
-        input("base", "基準日", F.start || date(Math.floor(Date.now() / 60000)), "date") +
-        input("guideFile", "番組CSV", "", "file") +
+        programEntry(false)
+      );
+    }
+    function programEntry(collapsed) {
+      const baseDate = F.start && (!result.latestDate ||
+        (F.start >= result.firstDate && F.start <= result.latestDate))
+        ? F.start : result.latestDate || date(Math.floor(Date.now() / 60000));
+      const inner =
+        '<p>日付・局・開始時刻・番組名を改行して貼り付けます。時刻は19:00～21:00の形式でも入力できます。終了が不明な枠は同じ局の次の開始時刻（12時間以内）から補完します。</p>' +
+        '<div class="row">' +
+        input("base", "放送日（基準日）", baseDate, "date") +
+        input("guideFile", "番組CSV", "", "file", 'accept=".csv"') +
         btn("1枠を追加", "edit()") +
         '</div><textarea id="guide" rows=5 placeholder="NHK総合&#10;19:00&#10;NHKニュース7&#10;19:30&#10;100カメ"></textarea>' +
         btn("番組プレビュー", "previewGuide()", true) +
-        '<div id="guidePreview"></div><div id="editor"></div></article>'
-      );
+        '<details><summary>CSVの見出し</summary><p>日付,局,開始,終了,番組名,ジャンル,区分,シリーズ,備考。終了は空欄可。24時以降も指定できます。</p></details>' +
+        '<div id="guidePreview"></div><div id="editor"></div>';
+      return collapsed
+        ? '<details id="programEntry" ' + (!result.shows.length ? 'open' : '') + '><summary>番組表の追加・編集</summary><article>' + inner + '</article></details>'
+        : '<article><h2>番組表の追加・編集</h2>' + inner + '</article>';
+    }
+    function analyzeProgram(id) {
+      const p = result.shows.find((p) => p.programId === id);
+      if (!p) return;
+      page = 4;
+      const f = { ...F, start: date(p.start), end: date(p.end ? p.end - 1 : p.start),
+        week: 0, band: 0, stations: ids.slice(), title: "", genre: "", type: "",
+        coverage: 0, days: 1, focus: id, group: 0 };
+      send("render", { f }, (d) => { display(d); window.scrollTo(0, 0); });
     }
     function clearAll() {
       if (confirm("新版の視聴率・設定・番組をすべて削除しますか？")) send("clear");
@@ -4593,7 +4698,7 @@
             )
             .join("<br>") +
           "<br>" +
-          btn("確認した有効枠を追加", "acceptGuide()", true);
+          (planned.length ? btn("確認した " + planned.length + "枠を登録", "acceptGuide()", true) : "<p>追加できる新規番組枠がありません。上のメッセージを確認してください。</p>");
       });
     }
     function acceptGuide() {
@@ -4601,6 +4706,7 @@
     }
     let editing;
     function edit(id) {
+      if ($("programEntry")) $("programEntry").open = true;
       let p = (editing = result.shows.find((p) => p.programId === id) || {
         start: time(get("base") + " 19:00"),
         stationId: 0,
@@ -4612,7 +4718,8 @@
         select("ch", "局", names, p.stationId) +
         input("title", "番組名", p.title) +
         input("start", "開始 JST", stamp(p.start)) +
-        input("end", "終了 JST", p.end ? stamp(p.end) : "") +
+        input("end", p.inferredFromNext ? "終了 JST（自動補完：" + stamp(p.end) + "）" : "終了 JST（空欄なら自動補完）",
+          p.end && !p.inferredFromNext ? stamp(p.end) : "") +
         input("series", "シリーズ（候補 " + (p.normalizedTitle || "") + "）", p.seriesId) +
         input("genre", "ジャンル", p.genre) +
         input("type", "区分", p.specialType) +
@@ -4657,7 +4764,7 @@
             specialType: get("type"),
             source: get("source"),
             notes: get("notes"),
-            endStatus: end ? "確定" : "不明",
+            endStatus: end ? (end === editing.end && !editing.inferredFromNext ? editing.endStatus || "確定" : "確定") : "不明",
           },
         });
       } catch (e) {
